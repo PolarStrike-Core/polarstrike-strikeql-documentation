@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="title desc">
+  <title id="title">StrikeQL across PolarStrike products</title>
+  <desc id="desc">Atlas, Forecast, Polaris, Frontier and the platform knowledge bases author or generate StrikeQL. The Control Plane validates it with the StrikeQL compiler, and the Indexers run it against the Indexes of each product.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#78a9ff"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="400" fill="#161616"/>
+  <g fill="#161616" stroke="#78a9ff" stroke-width="2">
+    <rect x="24" y="24" width="250" height="56" rx="6"/>
+    <rect x="24" y="96" width="250" height="56" rx="6"/>
+    <rect x="24" y="168" width="250" height="56" rx="6"/>
+    <rect x="24" y="240" width="250" height="56" rx="6"/>
+    <rect x="24" y="312" width="250" height="56" rx="6"/>
+    <rect x="360" y="132" width="240" height="128" rx="6"/>
+    <rect x="686" y="60" width="250" height="272" rx="6"/>
+  </g>
+  <g font-family="sans-serif" fill="#f4f4f4" font-size="16">
+    <text x="40" y="49" font-weight="bold">Atlas</text>
+    <text x="40" y="70">Discover, rules, dashboards</text>
+    <text x="40" y="121" font-weight="bold">Forecast</text>
+    <text x="40" y="142">Collection, graph, detections</text>
+    <text x="40" y="193" font-weight="bold">Polaris</text>
+    <text x="40" y="214">Investigation searches</text>
+    <text x="40" y="265" font-weight="bold">Frontier</text>
+    <text x="40" y="286">AI indicator filter</text>
+    <text x="40" y="337" font-weight="bold">Knowledge bases</text>
+    <text x="40" y="358">retrieve queries</text>
+    <text x="376" y="164" font-weight="bold">Control Plane</text>
+    <text x="376" y="190">StrikeQL compiler</text>
+    <text x="376" y="212">Validate, resolve</text>
+    <text x="376" y="234">Data Views</text>
+    <text x="702" y="90" font-weight="bold">Indexers</text>
+    <text x="702" y="120">Atlas: main, alerts,</text>
+    <text x="702" y="142">windows, auditd, ...</text>
+    <text x="702" y="176">Forecast: forecast-*</text>
+    <text x="702" y="210">Audit: audit</text>
+    <text x="702" y="244">Knowledge base</text>
+    <text x="702" y="266">Indexes (rag model)</text>
+    <text x="702" y="306">Same compiler revision</text>
+  </g>
+  <g stroke="#78a9ff" stroke-width="2" fill="none" marker-end="url(#arrow)">
+    <line x1="274" y1="52" x2="356" y2="160"/>
+    <line x1="274" y1="124" x2="356" y2="180"/>
+    <line x1="274" y1="196" x2="356" y2="196"/>
+    <line x1="274" y1="268" x2="356" y2="214"/>
+    <line x1="274" y1="340" x2="356" y2="234"/>
+    <line x1="600" y1="196" x2="682" y2="196"/>
+  </g>
+</svg>

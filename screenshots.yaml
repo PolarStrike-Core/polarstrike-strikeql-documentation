@@ -1,0 +1,48 @@
+# Screenshots for the StrikeQL space, captured from the seeded stack (Windows pack on the composed
+# Node, writing to the windows Index; Forecast seeded with published indicators).
+# Each entry also captures the -dark.png variant. Pages reference .gitbook/assets/<file>.
+
+- file: strikeql-first-search.png
+  route: "/console/atlas/discover?index=windows&q=winlog.channel%20%3D%20%22Security%22&from=now-24h&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {click: "[data-testid=query-bar-search]"}
+    - {wait_for: "role=button[name='Expand document']"}
+  alt: "Discover searching the windows Index for Security events from the last 24 hours, with the Documents tab and histogram"
+  caption: "A filter search returns records in the Documents tab."
+- file: strikeql-first-pipeline.png
+  route: "/console/atlas/discover?index=windows&q=winlog.channel%20%3D%20%22Security%22%20AND%20winlog.event_id%20%3D%204624%20AND%20NOT%20actor.user.name%20%3D%20%22%2A%24%22%20%7C%20stats%20count%20AS%20logons%2C%20dc%28device.hostname%29%20AS%20hosts%20by%20actor.user.name%20%7C%20sort%20-logons%20%7C%20head%2010&from=now-24h&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {click: "[data-testid=query-bar-search]"}
+    - {click: "role=button[name='Statistics']"}
+    - {wait_for: "table:has(th:text-is('logons')) tbody tr"}
+  alt: "Discover pipeline result with Statistics selected, listing accounts with their logon and host counts"
+  caption: "A pipeline result with the Statistics view selected."
+- file: strikeql-explain-plan.png
+  route: "/console/atlas/discover?index=windows&q=winlog.channel%20%3D%20%22Security%22%20AND%20winlog.event_id%20%3D%204625&from=now-24h&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {click: "[data-testid=query-bar-search]"}
+    - {click: "role=button[name='Search actions']"}
+    - {click: "text=Explain query (cost preview)"}
+    - {wait_for: "text=Segments to read"}
+  alt: "The cost preview of a Windows Security failed logon search, showing segments to read, records to scan, the workload lane and how the search narrows"
+  caption: "Explain query (cost preview) for a filter search on the windows Index."
+- file: strikeql-dashboard-panels.png
+  route: "/console/atlas/dashboards"
+  wait_for: "text=Windows | Authentication"
+  steps:
+    - {click: "text=Windows | Authentication"}
+    - {wait_for: "text=Failure ratio by account"}
+  alt: "The Windows Authentication dashboard with metric panels, a logon trend line chart and pipeline table panels"
+  caption: "Windows | Authentication combines Custom visualization metrics with StrikeQL pipeline panels."
+- file: strikeql-forecast-indicators.png
+  route: "/console/atlas/discover?index=windows&q=%2A%20%7C%20inputlookup%20forecast_indicators%20%7C%20stats%20count%20AS%20indicators%20by%20intel_type%2C%20intel_severity%20%7C%20sort%20-indicators&from=now-24h&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {click: "[data-testid=query-bar-search]"}
+    - {click: "role=button[name='Statistics']"}
+    - {wait_for: "table:has(th:text-is('indicators')) tbody tr"}
+  alt: "Discover pipeline result counting the rows of the forecast_indicators lookup table by indicator type and severity"
+  caption: "The forecast_indicators table in Discover."

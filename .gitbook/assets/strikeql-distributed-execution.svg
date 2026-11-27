@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" role="img" aria-labelledby="title desc">
+  <title id="title">How a StrikeQL query runs across Indexers</title>
+  <desc id="desc">The Console sends the query, time range and Data View. The Control Plane compiles and checks the query, resolves the Data View to Indexes, fixes one evaluation clock and routes the plan to the data shards. Each Indexer admits the query, skips segments, scans with access rules applied and runs stage 0 and the commands. The Control Plane combines the contributions and returns rows with coverage evidence.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0f62fe"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="420" fill="#ffffff"/>
+  <g fill="#ffffff" stroke="#0f62fe" stroke-width="2">
+    <rect x="20" y="70" width="168" height="280" rx="6"/>
+    <rect x="210" y="70" width="168" height="280" rx="6"/>
+    <rect x="400" y="70" width="168" height="160" rx="6"/>
+    <rect x="400" y="250" width="168" height="100" rx="6"/>
+    <rect x="590" y="70" width="168" height="280" rx="6"/>
+    <rect x="780" y="70" width="160" height="280" rx="6"/>
+  </g>
+  <g font-family="sans-serif" fill="#161616">
+    <text x="20" y="40" font-size="18" font-weight="bold">One query, several data shards</text>
+    <text x="34" y="100" font-size="16" font-weight="bold">1. Console</text>
+    <text x="34" y="130" font-size="14">Query text</text>
+    <text x="34" y="152" font-size="14">Time range</text>
+    <text x="34" y="174" font-size="14">Data View</text>
+    <text x="224" y="100" font-size="16" font-weight="bold">2. Control Plane</text>
+    <text x="224" y="130" font-size="14">Compile and check</text>
+    <text x="224" y="152" font-size="14">Data View to Indexes</text>
+    <text x="224" y="174" font-size="14">One evaluation clock</text>
+    <text x="224" y="196" font-size="14">Route to data shards</text>
+    <text x="414" y="100" font-size="16" font-weight="bold">3. Indexer</text>
+    <text x="414" y="130" font-size="14">Admit to a lane</text>
+    <text x="414" y="152" font-size="14">Skip segments</text>
+    <text x="414" y="174" font-size="14">Scan, apply access</text>
+    <text x="414" y="196" font-size="14">Run stage 0 and</text>
+    <text x="414" y="218" font-size="14">commands</text>
+    <text x="414" y="280" font-size="16" font-weight="bold">3. Indexer</text>
+    <text x="414" y="306" font-size="14">Same plan, other</text>
+    <text x="414" y="328" font-size="14">data shards</text>
+    <text x="604" y="100" font-size="16" font-weight="bold">4. Control Plane</text>
+    <text x="604" y="130" font-size="14">Combine results:</text>
+    <text x="604" y="152" font-size="14">ordered row merge,</text>
+    <text x="604" y="174" font-size="14">aggregate merge or</text>
+    <text x="604" y="196" font-size="14">global execution</text>
+    <text x="794" y="100" font-size="16" font-weight="bold">5. Result</text>
+    <text x="794" y="130" font-size="14">Rows and columns</text>
+    <text x="794" y="152" font-size="14">Shards answered</text>
+    <text x="794" y="174" font-size="14">Coverage status</text>
+    <text x="794" y="196" font-size="14">Approximate flag</text>
+  </g>
+  <g stroke="#0f62fe" stroke-width="2" fill="none" marker-end="url(#arrow)">
+    <line x1="188" y1="210" x2="206" y2="210"/>
+    <line x1="378" y1="150" x2="396" y2="150"/>
+    <line x1="378" y1="300" x2="396" y2="300"/>
+    <line x1="568" y1="150" x2="586" y2="150"/>
+    <line x1="568" y1="300" x2="586" y2="300"/>
+    <line x1="758" y1="210" x2="776" y2="210"/>
+  </g>
+</svg>

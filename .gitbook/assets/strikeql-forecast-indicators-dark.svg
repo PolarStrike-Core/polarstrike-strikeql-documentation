@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" role="img" aria-labelledby="title desc">
+  <title id="title">How Forecast indicators reach Atlas queries</title>
+  <desc id="desc">Forecast publishes live indicators. The Control Plane turns them into the forecast_indicators lookup table in the configuration of the Atlas Indexers. The Indexers add the table columns automatically to every pipeline row whose dst_endpoint.ip matches, and your queries can look up any other field or test membership. The matches appear in Discover and in Detection Rule alerts.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#78a9ff"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="320" fill="#161616"/>
+  <g fill="#161616" stroke="#78a9ff" stroke-width="2">
+    <rect x="20" y="70" width="168" height="220" rx="6"/>
+    <rect x="210" y="70" width="168" height="220" rx="6"/>
+    <rect x="400" y="70" width="168" height="220" rx="6"/>
+    <rect x="590" y="70" width="168" height="220" rx="6"/>
+    <rect x="780" y="70" width="160" height="220" rx="6"/>
+  </g>
+  <g font-family="sans-serif" fill="#f4f4f4">
+    <text x="20" y="40" font-size="18" font-weight="bold">Forecast intelligence in Atlas Telemetry</text>
+    <text x="34" y="100" font-size="16" font-weight="bold">1. Forecast</text>
+    <text x="34" y="130" font-size="14">Published indicators</text>
+    <text x="34" y="152" font-size="14">Not revoked</text>
+    <text x="34" y="174" font-size="14">Not expired</text>
+    <text x="34" y="196" font-size="14">TLP CLEAR to AMBER</text>
+    <text x="34" y="218" font-size="14">At most 20,000 rows</text>
+    <text x="224" y="100" font-size="16" font-weight="bold">2. Control Plane</text>
+    <text x="224" y="130" font-size="14">Builds lookup table</text>
+    <text x="224" y="152" font-size="14">forecast_indicators</text>
+    <text x="224" y="174" font-size="14">Key: indicator</text>
+    <text x="224" y="196" font-size="14">Columns: intel_*</text>
+    <text x="414" y="100" font-size="16" font-weight="bold">3. Indexer</text>
+    <text x="414" y="130" font-size="14">Automatic lookup</text>
+    <text x="414" y="152" font-size="14">on dst_endpoint.ip</text>
+    <text x="414" y="174" font-size="14">in every pipeline</text>
+    <text x="414" y="196" font-size="14">on Atlas Indexes</text>
+    <text x="604" y="100" font-size="16" font-weight="bold">4. Your query</text>
+    <text x="604" y="130" font-size="14">lookup on any field</text>
+    <text x="604" y="152" font-size="14">IN lookup(...)</text>
+    <text x="604" y="174" font-size="14">where isnotnull(</text>
+    <text x="604" y="196" font-size="14">intel_verdict)</text>
+    <text x="794" y="100" font-size="16" font-weight="bold">5. Result</text>
+    <text x="794" y="130" font-size="14">Discover rows</text>
+    <text x="794" y="152" font-size="14">Detection Rule</text>
+    <text x="794" y="174" font-size="14">alerts</text>
+  </g>
+  <g stroke="#78a9ff" stroke-width="2" fill="none" marker-end="url(#arrow)">
+    <line x1="188" y1="180" x2="206" y2="180"/>
+    <line x1="378" y1="180" x2="396" y2="180"/>
+    <line x1="568" y1="180" x2="586" y2="180"/>
+    <line x1="758" y1="180" x2="776" y2="180"/>
+  </g>
+</svg>
