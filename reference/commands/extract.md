@@ -21,7 +21,7 @@ updatedAt: "2026-11-20"
 
 | Argument | Required | Default | Description |
 | --- | --- | --- | --- |
-| `field=` | No | `_message` (version 2), `message` (version 1) | The input field |
+| `field=` | No | `_message` | The input field |
 | `pairdelim=` | No | a space | Text between pairs. Quote it to use a space, comma or semicolon. |
 | `kvdelim=` | No | `=` | Text between a key and its value |
 

@@ -2,7 +2,7 @@
 description: "Recognize the StrikeQL errors and refusals you meet most often, and fix the query, its scope or its size for each one."
 tags: [StrikeQL, Troubleshooting, Errors]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-11-28"
 ---
 
 # Fix query errors and refusals
@@ -64,15 +64,17 @@ Detection Rules refuse write commands with "detection rules require read-only St
 
 ## Resource refusals
 
+A busy Indexer does not refuse a search for want of a query slot or memory. The search waits its turn: foreground searches go ahead of background work, and every realm is served in turn. A large working set moves to encrypted spill files on the Indexer's own disk instead of failing. Waiting counts toward the query deadline, and a scan has no row ceiling.
+
 | Code | Limit | Fix |
 | --- | --- | --- |
-| `SQL5001` | No free slot in the admission lane | Retry, or use **Run as background job** |
-| `SQL5002` | Memory, 250,000 working rows, 64 MiB, or 256 columns | Narrow the time range; name fields with `table` or `fields` before wide stages; use `estdc` or `estperc95` |
-| `SQL5003` | 10,000,000 scanned records | Add exact clauses to stage 0, or narrow the time range |
-| `SQL5004` | The query deadline, 30 seconds by default | Use **Run as background job** |
+| `SQL5004` | The query deadline, 30 seconds by default, including the time the search waited to start | Narrow the time range, add exact clauses to stage 0, or use **Run as background job**, which runs under the job deadline (600 seconds by default) |
+| `SQL5002` | A fixed pipeline shape: more than 256 columns, or a `streamstats` stage over 16,777,216 aggregate evaluations | Name fields with `table` or `fields` before wide stages; shorten the `streamstats` window |
 | `SQL5005` | A subsearch returned more than 10,000 rows | Constrain the subsearch, or aggregate it to the values you need |
 | `SQL5006` | An `IN` list or lookup membership set is too large | Reduce the value set |
 | `SQL5007`, `SQL5008` | Too many stages, or an expression nested too deep | Split the work, or simplify the expression |
+
+`SQL5002` also stops a pipeline whose rows pass between Indexers beyond the 64 MiB or 250,000-row exchange profile: the reduced rows one Indexer hands to another for merging, or the records gathered for a pipeline that needs its whole input in one place. Aggregate earlier so less crosses between Indexers. `SQL5001` (concurrency limit) and `SQL5003` (scan ceiling) remain in the code list, but searches no longer receive them.
 
 The 256-column refusal reads: "pipeline working set exceeds 256 columns: the matching events carry more distinct fields than one table can hold". [Keep queries fast](performance.md) explains which commands load every field and how to avoid it.
 

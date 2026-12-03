@@ -48,8 +48,8 @@ An unquoted identifier that is not followed by `(` is a field. Identifiers conta
 
 | Precedence (loose to tight) | Operators | Notes |
 | --- | --- | --- |
-| 1 | `OR` | Kleene logic in version 2 |
-| 2 | `AND` | Kleene logic in version 2 |
+| 1 | `OR` | Kleene logic |
+| 2 | `AND` | Kleene logic |
 | 3 | `NOT` | Prefix |
 | 4 | `=`, `==`, `!=`, `<>`, `<`, `<=`, `>`, `>=` | One comparison per operand: `a < b < c` is error `SQL1016` |
 | 5 | `+`, `-` | Numbers; timestamps with durations |
@@ -68,7 +68,7 @@ The filter-only operators `:`, `IN`, `LIKE`, `=~`, `STARTSWITH`, `ENDSWITH`, `CO
 ### Comparison
 
 * Numbers compare by value: `4624 = 4624.0` is true.
-* Strings compare exactly and case-sensitively in version 2. A string value is never converted to a number for comparison: a field that holds the string `"4624"` is not equal to the literal `4624`. Use `lower()` on both sides for a case-insensitive comparison.
+* Strings compare exactly and case-sensitively. A string value is never converted to a number for comparison: a field that holds the string `"4624"` is not equal to the literal `4624`. Use `lower()` on both sides for a case-insensitive comparison.
 * IP addresses compare as addresses when either side is typed `ip`.
 * `<`, `<=`, `>`, `>=` order numbers, timestamps, durations and strings. Mixed incompatible types are error `SQL3006` when the compiler knows both types.
 
@@ -109,7 +109,7 @@ ssh.event = "failed"
 
 ## Null and three-valued logic
 
-StrikeQL version 2 evaluates expressions with three-valued logic:
+StrikeQL evaluates expressions with three-valued logic:
 
 | Expression | Result when an operand is null |
 | --- | --- |
@@ -131,17 +131,15 @@ winlog.channel = "Security" AND winlog.event_id = 4624
 
 ## Multivalue comparison
 
-In version 2, comparing a multivalue with a scalar is existential: `values = "x"` is true when any element equals `"x"`. Use `all(field, condition)` for a universal test and `any(field, condition)` to make the existential intent explicit. See [Multivalue functions](../functions/multivalue.md).
+Comparing a multivalue with a scalar is existential: `values = "x"` is true when any element equals `"x"`. Use `all(field, condition)` for a universal test and `any(field, condition)` to make the existential intent explicit. See [Multivalue functions](../functions/multivalue.md).
 
 ## Type checking
 
-In version 2 the compiler types every expression against the Index model before execution:
+The compiler types every expression against the Index model before execution:
 
 * A `where` predicate must be boolean (error `SQL3005`).
 * A function argument of the wrong type is error `SQL3003`; a wrong named argument type is error `SQL3004`.
 * An expression can nest at most 32 levels and contain at most 4,096 nodes (error `SQL5008`).
-
-Version 1 reports many of these as warnings instead. See [Language versions](../versions.md).
 
 ## Related
 

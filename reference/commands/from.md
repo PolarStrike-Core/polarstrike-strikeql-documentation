@@ -30,7 +30,6 @@ Selectors are separated by spaces or commas. A selector may appear only once. Th
 
 ## Rules
 
-* Version 2 only. In version 1, `from index=windows` is not a source head.
 * Legal only as the first stage of a query or of a subsearch (`SQL1017` elsewhere).
 * Execution profile: distributed source. Order: establishes the input order.
 

@@ -60,11 +60,11 @@ Null means the field is missing or the value is invalid.
 | Situation | Behavior |
 | --- | --- |
 | Field missing from a row | The value is null |
-| Comparison or arithmetic with null (version 2) | Null; see [Expressions](syntax/expressions.md#null-and-three-valued-logic) |
+| Comparison or arithmetic with null | Null; see [Expressions](syntax/expressions.md#null-and-three-valued-logic) |
 | `where` predicate is null | The row is dropped |
 | Function argument is null | Most functions return null. `if`, `case`, `coalesce`, `nullif`, `isnull`, `isnotnull`, `in`, `to_json`, `isjson`, `typeof`, `mvfilter`, `any` and `all` accept null and evaluate it. |
 | Aggregates | Null values are skipped: `count(field)` counts non-null values, `sum()` and `avg()` ignore nulls, `values()` and `list()` omit them |
-| `sort` (version 2) | Nulls sort last ascending and first descending, unless you add `NULLS_FIRST` or `NULLS_LAST` |
+| `sort` | Nulls sort last ascending and first descending, unless you add `NULLS_FIRST` or `NULLS_LAST` |
 | Replace nulls | `fillnull`, `coalesce()` |
 
 ## Time units

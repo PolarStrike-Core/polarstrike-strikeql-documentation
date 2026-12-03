@@ -45,5 +45,4 @@ A query has two parts:
 
 * [StrikeQL reference](reference/README.md)
 * [How StrikeQL works](guides/how-strikeql-works.md)
-* [Language versions](reference/versions.md)
 * [Error codes](reference/error-codes.md)

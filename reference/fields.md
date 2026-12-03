@@ -65,7 +65,7 @@ Some commands create columns that are not stored fields:
 
 ## Document field paths
 
-In StrikeQL version 2 an unquoted document reference follows a strict path grammar:
+An unquoted document reference follows a strict path grammar:
 
 | Step | Syntax | Example |
 | --- | --- | --- |
@@ -110,4 +110,3 @@ Field-level security can hide fields from a role. A query that references a fiel
 * [Values and quoting](syntax/values-and-quoting.md)
 * [Data types](data-types.md)
 * [Time ranges](syntax/time-ranges.md)
-* [Language versions](versions.md)

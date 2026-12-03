@@ -58,7 +58,6 @@ Some commands own keyword clauses such as `BY`, `AS`, `OVER`, `OUTPUT`, `WITH`, 
 | Command | Rule | Error |
 | --- | --- | --- |
 | `from`, `search`, `retrieve` | Only as the first stage of a query or subsearch | `SQL1017` |
-| `set version=N` | Any stage after stage 0, at most once per query | `SQL2003` |
 | `let`, `defagg`, `defpipe` | Before the stages that use the definition | Compile error; `SQL1002` for a `let` function called too early |
 | `explain` | The last stage (`SQL1012` otherwise), in the top-level query only (`SQL3013` inside a subsearch) | `SQL1012`, `SQL3013` |
 | `collect`, `outputlookup` | Exactly one, as the last stage, never inside a subsearch, never together with `explain` | Compile error; `SQL4005` with `explain` |
@@ -74,7 +73,7 @@ A subsearch is a complete query in square brackets, with its own stage 0 and pip
 | `appendcols` | `appendcols [ ... ]` |
 | Subsearch membership | `src_endpoint.ip IN [ ... ]` |
 
-* A subsearch inherits the query's language version and model snapshot.
+* A subsearch inherits the query's model snapshot.
 * A subsearch result larger than the Indexer setting `query.subsearch_max_rows` (default 10,000) is an error. StrikeQL never uses a truncated subsearch.
 * Nesting is bounded: a query's tree of subsearches may be at most 8 levels deep (error `SQL5011`) and 256 nodes in total (error `SQL5012`).
 

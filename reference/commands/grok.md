@@ -21,7 +21,7 @@ updatedAt: "2026-11-20"
 
 | Argument | Required | Default | Description |
 | --- | --- | --- | --- |
-| `field=` | No | `_message` (version 2), `message` (version 1) | The input field. At most one option. |
+| `field=` | No | `_message` | The input field. At most one option. |
 | pattern | Yes | | One quoted pattern, last on the stage. `%{PATTERN:name}` captures into `name`; `%{PATTERN:name:int}` and `%{PATTERN:name:float}` convert the capture. A pattern without any capture is an error. |
 
 ## Behavior

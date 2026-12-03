@@ -7,7 +7,7 @@ updatedAt: "2026-11-20"
 
 # StrikeQL reference
 
-This reference describes StrikeQL as the Indexer compiler implements it. The compiler publishes the same inventory to the Console as the language catalog (contract `strikeql.catalog.v6`), which drives highlighting, completion and signature help in every StrikeQL editor. Every example uses StrikeQL version 2, the default.
+This reference describes StrikeQL as the Indexer compiler implements it. The compiler publishes the same inventory to the Console as the language catalog (contract `strikeql.catalog.v6`), which drives highlighting, completion and signature help in every StrikeQL editor.
 
 ## Sections
 
@@ -19,7 +19,6 @@ This reference describes StrikeQL as the Indexer compiler implements it. The com
 | [Fields](fields.md) | Metadata fields such as `@timestamp`, `_index` and `_message`, document fields, dotted paths and quoted names. |
 | [Data types](data-types.md) | The type system, literals, null handling and time units. |
 | [Limits](limits.md) | Query size, tokens, stages, rows, columns, working set and other ceilings. |
-| [Language versions](versions.md) | What changes between StrikeQL version 1 and version 2. |
 | [Error codes](error-codes.md) | Every `SQL` diagnostic code with its meaning and fix. |
 
 ## Conventions

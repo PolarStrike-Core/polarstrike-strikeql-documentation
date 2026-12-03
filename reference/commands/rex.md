@@ -21,7 +21,7 @@ updatedAt: "2026-11-20"
 
 | Argument | Required | Default | Description |
 | --- | --- | --- | --- |
-| `field=` | No | `_message` (version 2), `message` (version 1) | The input field. May appear once. |
+| `field=` | No | `_message` | The input field. May appear once. |
 | pattern | Yes | | One quoted string, last on the stage, in double or single quotes. It must contain at least one named group `(?<name>...)`. |
 
 {% hint style="warning" %}

@@ -28,7 +28,7 @@ updatedAt: "2026-11-20"
 ## Behavior
 
 * Numbers: `floor(value / span) * span`.
-* Timestamps (version 2): the bucket start as an RFC 3339 UTC timestamp, aligned to the Unix epoch. Version 1 works on epoch seconds.
+* Timestamps: the bucket start as an RFC 3339 UTC timestamp, aligned to the Unix epoch.
 * Rows whose value is not a number or timestamp are left unchanged.
 
 ## Examples

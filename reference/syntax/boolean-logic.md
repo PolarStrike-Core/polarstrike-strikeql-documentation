@@ -59,7 +59,7 @@ A positive clause requires the field to exist. A negated clause also matches rec
 
 ## Boolean logic in expressions
 
-In `where` and `eval`, StrikeQL version 2 uses three-valued logic. A comparison with a null operand is null (unknown), `AND` and `OR` follow Kleene rules, and `where` keeps a row only when its predicate is true. See [Expressions](expressions.md#null-and-three-valued-logic).
+In `where` and `eval`, StrikeQL uses three-valued logic. A comparison with a null operand is null (unknown), `AND` and `OR` follow Kleene rules, and `where` keeps a row only when its predicate is true. See [Expressions](expressions.md#null-and-three-valued-logic).
 
 ## Limits
 

@@ -35,7 +35,7 @@ The pack Index names in this table are the defaults of each pack's **Destination
 
 ## The from and search source head
 
-`from` names the Indexes of the query at the start of stage 0. `search` is an alias. The source head exists only in StrikeQL version 2.
+`from` names the Indexes of the query at the start of stage 0. `search` is an alias.
 
 {% code title="Syntax" %}
 ```strikeql
@@ -78,7 +78,7 @@ Later in a query, `_index` is an ordinary metadata field. Use it to split or fil
 {% endcode %}
 
 {% hint style="info" %}
-In StrikeQL version 2, `index=windows` written later in stage 0, without a leading `from`, is a field comparison on a document field named `index`, not a source selector. Use `_index = "windows"` to filter on the Index.
+`index=windows` written later in stage 0, without a leading `from`, is a field comparison on a document field named `index`, not a source selector. Use `_index = "windows"` to filter on the Index.
 {% endhint %}
 
 ## Related

@@ -31,7 +31,7 @@ A modifier before any field, or a duplicated modifier, is an error.
 ## Ordering rules
 
 * Numbers compare by value, timestamps by instant, strings by code point.
-* In version 2, without a null modifier, nulls come last in ascending order and first in descending order.
+* Without a null modifier, nulls come last in ascending order and first in descending order.
 * Rows with equal keys keep their relative order.
 * Execution profile: global coordinator stage.
 

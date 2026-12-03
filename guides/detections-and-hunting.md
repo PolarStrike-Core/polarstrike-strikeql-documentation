@@ -30,7 +30,7 @@ What becomes an alert depends on the query:
 * **A filter query** (no `|`): one alert per run when anything matched, with the match count.
 * **A pipeline**: one alert per output row, up to **Max alerts per run**. Every column of the row is kept in the alert evidence. A numeric `count` column becomes the alert's match count.
 
-The Control Plane validates every rule query with strict version 2 when you save or enable the rule. A rule query must be read-only: `collect` and `outputlookup` are refused. A run also needs complete input. If a data shard does not answer, or the pipeline output exceeds 1,000 rows, the run fails and publishes no alerts. Keep pipeline rules aggregated so that they return few rows.
+The Control Plane validates every rule query strictly when you save or enable the rule. A rule query must be read-only: `collect` and `outputlookup` are refused. A run also needs complete input. If a data shard does not answer, or the pipeline output exceeds 1,000 rows, the run fails and publishes no alerts. Keep pipeline rules aggregated so that they return few rows.
 
 {% hint style="info" %}
 Pack rule queries contain `_index = "${index}"`. The pack installer replaces `${index}` with the Index you choose at install time, `windows` by default for the Windows pack. The query you see in **Detection Rules** already contains the Index name.

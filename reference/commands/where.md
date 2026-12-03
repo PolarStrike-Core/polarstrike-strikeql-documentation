@@ -21,11 +21,11 @@ updatedAt: "2026-11-20"
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `<predicate>` | Yes | An [expression](../syntax/expressions.md) of type `bool`. In version 2, a predicate of another type is error `SQL3005`. |
+| `<predicate>` | Yes | An [expression](../syntax/expressions.md) of type `bool`. A predicate of another type is error `SQL3005`. |
 
 ## Behavior
 
-* A row is kept only when the predicate is true. False and null both drop the row (three-valued logic in version 2).
+* A row is kept only when the predicate is true. False and null both drop the row (three-valued logic).
 * `where` uses the expression grammar: `AND`, `OR`, `NOT`, `=`, `!=`, `<`, `>`, functions. The filter operators `:`, `IN (...)`, `LIKE` and `=~` are not available; use `in()`, `like()` and `match()`.
 * Filter as much as you can in stage 0. Stage 0 predicates prune data on the Indexers before any row is read; `where` runs on rows already read.
 * Execution profile: distributed per row.

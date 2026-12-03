@@ -2,7 +2,7 @@
 description: "Aggregate rows into fixed time buckets with timechart, optionally split into one column per value."
 tags: [StrikeQL, Commands, Aggregation, Time]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-11-28"
 ---
 
 # timechart
@@ -41,7 +41,7 @@ updatedAt: "2026-11-20"
 
 ## Limits
 
-A pivot may visit at most 16,777,216 cells (buckets times split values) and produce at most 256 columns (`SQL5002`).
+A pivot may produce at most 256 columns (`SQL5002`). The number of cells it visits (buckets times split values) has no fixed ceiling; it is charged to the Indexer's query memory.
 
 ## Examples
 

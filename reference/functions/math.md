@@ -7,7 +7,7 @@ updatedAt: "2026-11-20"
 
 # Math functions
 
-Math functions take numbers. In version 2 they do not convert text: a string argument such as `"42"` gives null, so convert text fields with `tonumber()` first. A result that is not finite (for example `sqrt(-1)` or `ln(0)`) is null.
+Math functions take numbers. They do not convert text: a string argument such as `"42"` gives null, so convert text fields with `tonumber()` first. A result that is not finite (for example `sqrt(-1)` or `ln(0)`) is null.
 
 ## Reference
 

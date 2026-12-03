@@ -24,7 +24,7 @@ Conditional functions choose between values and test conditions. `if` and `case`
 | `like(value: any, pattern: string)` | bool | SQL pattern match: `%` is any run, `_` is one character; anchored and case-insensitive | `like(process.file.path, "%\\powershell.exe")` |
 
 {% hint style="info" %}
-In version 2, `case` takes its fallback only as `default = value`. A trailing unpaired positional argument is an arity error.
+`case` takes its fallback only as `default = value`. A trailing unpaired positional argument is an arity error.
 {% endhint %}
 
 {% hint style="warning" %}

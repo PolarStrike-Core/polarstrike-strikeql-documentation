@@ -80,7 +80,7 @@ Knowledge base search embeds the question and sends a `retrieve` query to the kn
 
 ## What stays the same
 
-* One compiler and one version default (version 2) for every product.
+* One compiler and one version default for every product.
 * The same error codes, limits and diagnostics. See [Error codes](reference/error-codes.md).
 * Your data access restrictions apply in every product, including inside subsearches.
 

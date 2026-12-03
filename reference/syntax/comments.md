@@ -21,7 +21,7 @@ winlog.channel = "Security" AND winlog.event_id IN (4625, 4771)
 ## Rules
 
 * The compiler replaces each comment with spaces of the same length (line breaks are kept), so every diagnostic position still points at your original text.
-* Comments are removed before macro expansion and before the language version is selected. A `| set version=1` inside a comment has no effect.
+* Comments are removed before macro expansion.
 * Three backticks inside a double-quoted string, a quoted identifier or a regular expression are data, not a comment.
 * An opening triple backtick without a closing one is error `SQL1006`.
 * A single backtick is not a comment. It delimits a macro invocation. See [Macros](macros.md).

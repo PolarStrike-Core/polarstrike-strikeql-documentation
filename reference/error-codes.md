@@ -2,7 +2,7 @@
 description: "Look up any StrikeQL SQL diagnostic code, what causes it and how to fix the query."
 tags: [StrikeQL, Errors, Reference]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-11-28"
 ---
 
 # Error codes
@@ -51,7 +51,7 @@ Every StrikeQL compile or run-time failure carries a stable code of the form `SQ
 | `SQL1016` | trailing tokens after expression | A complete expression is followed by more tokens. Check for a missing operator, `AND` or `\|`. |
 | `SQL1017` | `{kw}` is only allowed at the start of a query | Move `from`, `search` or `retrieve` to the first stage. |
 | `SQL1018` | empty expression | An expression, `IN ()` list or comma-separated operand is empty. |
-| `SQL1019` | invalid field path `{path}` | Use a valid path, or a single-quoted identifier for a name with special characters. In version 2, a double-quoted string cannot name a field. |
+| `SQL1019` | invalid field path `{path}` | Use a valid path, or a single-quoted identifier for a name with special characters. A double-quoted string cannot name a field. |
 | `SQL1020` | expected clause keyword after `{cmd}` | A command misses its keyword, for example `eval` without `field = expression`. |
 | `SQL1021` | numeric range bounds must be finite numbers | A comparison or range bound is not a number or RFC 3339 timestamp. Use a finite value, or `*` for an open bound. |
 | `SQL1022` | pipeline commands are not allowed in a filter-only expression | The editor accepts a filter only (for example an Indexer Policy filter). Remove the `\|` stages. |
@@ -66,16 +66,16 @@ Every StrikeQL compile or run-time failure carries a stable code of the form `SQ
 | Code | Message | Cause and fix |
 | --- | --- | --- |
 | `SQL2002` | ambiguous reference `{name}` | Two fields resolve to the same output name. Qualify the namespace or quote the field. |
-| `SQL2003` | unknown named argument `{key}` for `{fn}` | A named argument is unknown, repeated, or also given by position. Also returned for a repeated source selector or a second `set version`. |
+| `SQL2003` | unknown named argument `{key}` for `{fn}` | A named argument is unknown, repeated, or also given by position. Also returned for a repeated source selector. |
 | `SQL2004` | unknown clause `{clause}` for command `{cmd}` | Use a clause the command declares. Also returned for `set` with a setting other than `version`. |
 | `SQL2005` | unknown model `{name}` | The Index is bound to a model that does not exist. Ask an operator to fix the Index model binding. |
 | `SQL2006` | unknown source `{index/view}` | A `from index=` name is not a valid concrete Index name. |
 | `SQL2007` | unknown lookup table `{name}` | Install the pack that ships the lookup, or upload the lookup first. |
 | `SQL2008` | undefined macro `{name}` or wrong arity | Check the macro name and its number of arguments. |
-| `SQL2009` (warning) | legacy bare metadata field `{name}` | A version 1 query used a legacy name such as `message`. Use `_message`. |
+| `SQL2009` (warning) | legacy bare metadata field `{name}` | The query used a legacy name such as `message`. Use `_message`. |
 | `SQL2010` | Data View source selection requires Control Plane resolution | A `view=` selector reached an Indexer. Run the query through the product so the Control Plane resolves the Data View. |
 | `SQL2011` | retrieve candidate filters require structured field predicates | Put relevance terms after the `retrieve` options and structured predicates in `filter=`. |
-| `SQL2012` | language construct requires a newer StrikeQL version | Use version 2 for `retrieve`, or align the request version with the `set version` pragma. |
+| `SQL2012` | language construct is not available in this query | Use a construct this query supports. |
 | `SQL2013` | field is unavailable in the selected data model | A metadata field is not declared by the Index model, for example `@timestamp` on an Index that uses the `document` model. |
 | `SQL2014` | runtime capability `{name}` is unavailable | A required capability, such as GeoIP data or an execution feature, is missing on a contributing Indexer. |
 | `SQL2015` | lookup table `{table}` has no column `{column}` | Use the key column or a declared output column. |
@@ -116,10 +116,10 @@ Every StrikeQL compile or run-time failure carries a stable code of the form `SQ
 
 | Code | Message | Cause and fix |
 | --- | --- | --- |
-| `SQL5001` | concurrency limit reached | Too many queries are running. Retry, or submit a background job. |
-| `SQL5002` | memory ceiling exceeded ({limit}) | The working set, row, column or memory limit was reached. Narrow the time range, filter earlier, or use `estdc()` and `estperc95()`. |
-| `SQL5003` | scan ceiling exceeded ({rows}) | The query would examine more than 10,000,000 candidate rows. Add a filter or shorten the time range. |
-| `SQL5004` | query deadline exceeded ({ms}ms) | The query ran longer than the timeout. Submit a background job. |
+| `SQL5001` | concurrency limit reached | Searches no longer receive it: a search that finds every slot in use waits its turn within the query deadline, and ends with `SQL5004` if the deadline passes first. |
+| `SQL5002` | memory ceiling exceeded ({limit}) | A fixed pipeline limit was reached: more than 256 columns, a `streamstats` stage over 16,777,216 aggregate evaluations, or more than 250,000 rows or 64 MiB passed between Indexers for one pipeline. Name the fields you need with `table` or `fields`, or aggregate earlier. Query memory in use makes a search wait or spill to disk, not fail. |
+| `SQL5003` | scan ceiling exceeded ({rows}) | Searches no longer receive it: a scan has no row ceiling, and the query deadline bounds it (`SQL5004`). |
+| `SQL5004` | query deadline exceeded ({ms}ms) | The query waited and ran longer than the query timeout, 30 seconds by default. Narrow the time range or filter, or submit a background job. |
 | `SQL5005` | subsearch result cap exceeded ({cap}) | A subsearch returned more rows than `query.subsearch_max_rows`. Constrain the subsearch. |
 | `SQL5006` | IN/lookup set cap exceeded ({cap}) | A membership value set is too large. Reduce it. |
 | `SQL5007` | too many pipeline stages ({max}) | More than 256 commands after expansion. Simplify the pipeline. |
@@ -133,4 +133,3 @@ Every StrikeQL compile or run-time failure carries a stable code of the form `SQ
 * [Limits](limits.md)
 * [Errors and limits](../guides/errors-and-limits.md)
 * [Syntax](syntax/README.md)
-* [Language versions](versions.md)

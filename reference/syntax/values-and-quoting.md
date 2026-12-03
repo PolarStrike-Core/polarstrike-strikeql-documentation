@@ -48,9 +48,9 @@ In the second example the expression string `"\\\\Users\\\\Public\\\\"` decodes 
 A single-quoted name always refers to a document field. Inside it, `\'` is a quote and `\\` is a backslash. Any other escape is error `SQL1007`, and a missing closing quote is error `SQL1005`.
 
 * Use one to name a key that contains characters a path cannot, such as a space or a dot that is part of the key: `'a.b'` is the top-level key `a.b`, while `a.b` is key `b` inside object `a`.
-* In StrikeQL version 2, a quoted identifier is always a document field, even when it starts with `_` or `@`. `'_severity'` is a document key named `_severity`; `_severity` unquoted is the metadata field.
+* A quoted identifier is always a document field, even when it starts with `_` or `@`. `'_severity'` is a document key named `_severity`; `_severity` unquoted is the metadata field.
 * A quoted identifier needs an operator after it (error `SQL1013` otherwise) and can never be a value (error `SQL1012`).
-* In version 2, a double-quoted string cannot name a field (error `SQL1019`). Version 1 accepted it.
+* A double-quoted string cannot name a field (error `SQL1019`).
 
 ## Wildcards
 

@@ -79,7 +79,6 @@
   * [let](reference/commands/let.md)
   * [defagg](reference/commands/defagg.md)
   * [defpipe](reference/commands/defpipe.md)
-  * [set](reference/commands/set.md)
   * [explain](reference/commands/explain.md)
 * [Functions](reference/functions/README.md)
   * [Conditional functions](reference/functions/conditional.md)
@@ -95,7 +94,6 @@
 * [Fields](reference/fields.md)
 * [Data types](reference/data-types.md)
 * [Limits](reference/limits.md)
-* [Language versions](reference/versions.md)
 * [Error codes](reference/error-codes.md)
 
 ## Working with other products

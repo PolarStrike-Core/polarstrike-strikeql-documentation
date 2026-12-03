@@ -2,7 +2,7 @@
 description: "Keep StrikeQL queries fast and inside their limits: narrow the time range, filter in stage 0, name fields before wide stages, and choose exact or approximate aggregation."
 tags: [StrikeQL, Performance, Limits]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-11-28"
 ---
 
 # Keep queries fast
@@ -43,10 +43,10 @@ The time window is the first thing an Indexer uses to skip segments. It also dec
 
 | Lane | When | Default limit of concurrent queries per Indexer |
 | --- | --- | --- |
-| Interactive | A window of 2 hours or less over named Indexes | 256 |
-| Analytical | A window wider than 2 hours, an open-ended window, or a wildcard Index selection | 8 |
+| Interactive | A window of 2 hours or less over named Indexes | 16 |
+| Analytical | A window wider than 2 hours, an open-ended window, or a wildcard Index selection | 4 |
 
-A query that waits too long for a slot, or runs past the query deadline (30 seconds by default), is refused with `SQL5001` or `SQL5004`. For long hunts, select **Run as background job** in **Search actions**. A background job runs the same query under the longer job deadline, and you collect the result when it finishes.
+The limits are the Indexer Policy defaults. A query that finds its lane full waits its turn; it is not refused. The wait counts toward the query deadline (30 seconds by default), and a query that has not finished by then fails with `SQL5004`. For long hunts, select **Run as background job** in **Search actions**. A background job runs the same query under the longer job deadline, and you collect the result when it finishes.
 
 ## Filter in stage 0, not in where
 
@@ -99,7 +99,7 @@ For browsing whole records, run the filter alone. The **Documents** tab pages th
 
 ## Keep groups and rows bounded
 
-* A pipeline keeps at most 250,000 rows and 64 MiB in its working set, and an Indexer scans at most 10,000,000 candidate records per query. Over a limit, the query fails with `SQL5002` or `SQL5003`. It never returns a silently cut result.
+* A scan has no row ceiling and a pipeline's working set has no fixed size: the Indexer charges it to its query memory and moves it to encrypted spill files on its disk when memory is short. What bounds a large query is the query deadline (`SQL5004`). A pipeline whose rows pass between Indexers is held to 250,000 rows and 64 MiB on the way (`SQL5002`). A query never returns a silently cut result.
 * `timechart ... by field` creates one column per value. A `by` field with hundreds of values, such as `process.file.path`, passes the column limit. Use `stats ... by` for many groups and `timechart` for a few series.
 * Discover and dashboard pipelines return at most 1,000 output rows. End wide results with `sort` and `head`.
 * A subsearch in `IN [ ... ]` returns at most 10,000 rows by default, and a membership list expands to at most 64 KiB. Over either limit, the query fails with `SQL5005` or `SQL5006`.

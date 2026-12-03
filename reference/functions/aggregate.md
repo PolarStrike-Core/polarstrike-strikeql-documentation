@@ -10,7 +10,7 @@ updatedAt: "2026-11-20"
 Aggregate functions compute one value per group in `stats`, `eventstats`, `streamstats`, `timechart` and `chart`, and inside `defagg` definitions. The argument must be a plain field; compute expressions with `eval` first.
 
 {% hint style="warning" %}
-In version 2, numeric aggregates (`sum`, `avg`, `min`, `max`, `range`, percentiles, variance, `rate`, `increase`) use only numeric values. A field that holds numbers as text, such as `winlog.event_id` or `asa.message_id`, contributes nothing. Convert it first: `eval n = tonumber(asa.message_id)`.
+Numeric aggregates (`sum`, `avg`, `min`, `max`, `range`, percentiles, variance, `rate`, `increase`) use only numeric values. A field that holds numbers as text, such as `winlog.event_id` or `asa.message_id`, contributes nothing. Convert it first: `eval n = tonumber(asa.message_id)`.
 {% endhint %}
 
 ## Counting and distinct values

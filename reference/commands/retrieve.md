@@ -38,7 +38,6 @@ Each ranked record enters the pipeline with four added fields: `score` (the fuse
 
 ## Rules
 
-* Version 2 only (`SQL2012` in version 1).
 * Legal only as the first stage (`SQL1017` elsewhere).
 * Execution profile: distributed source.
 

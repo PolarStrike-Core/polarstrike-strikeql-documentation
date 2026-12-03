@@ -21,7 +21,7 @@ updatedAt: "2026-11-20"
 
 | Argument | Required | Default | Description |
 | --- | --- | --- | --- |
-| `field=` | No | `_message` (version 2), `message` (version 1) | The input field. At most one option. |
+| `field=` | No | `_message` | The input field. At most one option. |
 | template | Yes | | One quoted template, last on the stage. `%{name}` captures text up to the next literal delimiter, `%{}` skips text, and the last placeholder takes the rest of the input. A template without a named placeholder is an error. |
 
 ## Behavior

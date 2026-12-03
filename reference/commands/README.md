@@ -14,7 +14,7 @@ A command is one pipeline stage. Its name comes first, then its arguments: `| st
 | Command | Aliases | Summary |
 | --- | --- | --- |
 | [from](from.md) | `search` | Select authorized Indexes as the query source (stage 0 only) |
-| [retrieve](retrieve.md) | | Rank vector, keyword or hybrid candidates as the source (stage 0 only, version 2) |
+| [retrieve](retrieve.md) | | Rank vector, keyword or hybrid candidates as the source (stage 0 only) |
 | [makeresults](makeresults.md) | | Replace the rows with synthetic rows for testing expressions |
 | [inputlookup](inputlookup.md) | | Replace the rows with the rows of a lookup table |
 
@@ -98,7 +98,6 @@ A command is one pipeline stage. Its name comes first, then its arguments: `| st
 | [let](let.md) | | Define a scalar function |
 | [defagg](defagg.md) | | Define a compound aggregate for `stats` |
 | [defpipe](defpipe.md) | | Define a reusable pipeline fragment |
-| [set](set.md) | | Select the language version |
 | [explain](explain.md) | | Return the plan instead of executing |
 
 ## Execution profiles

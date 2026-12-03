@@ -25,7 +25,7 @@ updatedAt: "2026-11-20"
 
 ## Behavior
 
-* Every visible column except the output column is summed when its value is a number. Text is skipped, including text that looks numeric (version 2).
+* Every visible column except the output column is summed when its value is a number. Text is skipped, including text that looks numeric.
 * When every summed value is an integer, the total is an exact integer.
 * A row with no numeric value gets a null total.
 * Execution profile: distributed per row.

@@ -30,7 +30,7 @@ In the examples, `answers` is the Windows DNS client answer list split into a mu
 | `all(field: any, condition: bool)` | bool | True when the condition holds for every element; an empty multivalue gives true | `all(answers, is_internal_ip(answers))` |
 
 {% hint style="info" %}
-In version 2, a plain comparison on a multivalue is already existential: `where answers = "198.51.100.7"` is true when any answer matches. `any()` states that intent explicitly; `all()` is the universal form.
+A plain comparison on a multivalue is already existential: `where answers = "198.51.100.7"` is true when any answer matches. `any()` states that intent explicitly; `all()` is the universal form.
 {% endhint %}
 
 ## Examples
