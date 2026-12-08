@@ -1,17 +1,17 @@
 ---
-description: "Define a reusable scalar function inside a query with let, and call it in later eval, where and sort stages."
-tags: [StrikeQL, Commands, Definitions]
+description: "Define your own function for the rest of a query with the StrikeQL let command."
+tags: [StrikeQL, Commands, let]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # let
 
-`let` defines a scalar function for the rest of the query. A later call such as `is_remote(logon_type_id)` is replaced by the function body with the arguments substituted, before the query runs. `let` itself changes no rows.
+`let` defines your own function for the rest of the query. Before the query runs, a later call such as `level_name(winlog.level)` is replaced by the body of the function, with the arguments put in place of the parameters. `let` itself changes no rows.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the let command" %}
 ```strikeql
 | let <name>(<parameter>[, <parameter> ...]) = <expression>
 ```
@@ -19,41 +19,35 @@ updatedAt: "2026-11-20"
 
 ## Rules
 
-| Rule | Error |
-| --- | --- |
-| The name and parameters start with a letter or `_` and contain letters, digits and `_`. Names are case-insensitive. | `SQL1012` |
-| The name cannot be a built-in scalar or aggregate function. | `SQL2101` |
-| Parameter names are unique. | `SQL2102` |
-| The body uses only its parameters, literals and functions. Any other field name is an error. | `SQL2105` |
-| A name is defined once per scope. | `SQL2109` |
-| Calls pass exactly as many arguments as the definition declares. | `SQL3001`, `SQL3002` |
-| The definition comes before the stages that call it. | `SQL1002` |
-
-Execution profile: compile time.
+* The name and the parameters start with a letter or `_`, and then use letters, digits and `_`. Names ignore letter case.
+* The name cannot be the name of a built-in function.
+* Each parameter name is used once.
+* The body can use only its parameters, values and functions. Any other field name is refused.
+* A name is defined once in a query.
+* A call passes exactly as many arguments as the definition has parameters.
+* The definition comes before the stages that call it.
 
 ## Examples
 
-{% code title="Windows Data View | name a condition once and reuse it" %}
+{% code title="Windows Data View | name the levels once and use the function twice" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4624
-| let is_remote(t) = t = "10" OR t = "3"
-| eval remote = is_remote(logon_type_id)
-| stats count by remote, device.hostname
+winlog.channel IN ("System", "Application")
+| let level_name(l) = case(l == "1", "Critical", l == "2", "Error", l == "3", "Warning", default = "Information")
+| eval level = level_name(winlog.level)
+| stats count by winlog.channel, level
 ```
 {% endcode %}
 
-{% code title="Linux SSH authentication Data View | a percentage helper" %}
+{% code title="Metrics Data View | a percentage helper" %}
 ```strikeql
-ssh.event IN ("accepted", "failed")
-| eval failed = if(ssh.event = "failed", 1, 0)
-| stats sum(failed) AS failures, count AS attempts by src_endpoint.ip
-| let pct(part, whole) = round(100 * part / whole, 1)
-| eval failure_pct = pct(failures, attempts)
-| where failure_pct >= 90
+data_stream = "polarstrike.node.metrics" AND host.disk_total_bytes > 0
+| let percent(part, whole) = round(100 * part / whole, 1)
+| eval disk_used = percent(host.disk_bytes, host.disk_total_bytes)
+| stats latest(disk_used) AS disk_used by instance
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [defagg](defagg.md)
 * [defpipe](defpipe.md)

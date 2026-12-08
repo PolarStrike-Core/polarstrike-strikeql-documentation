@@ -1,122 +1,111 @@
 ---
-description: "Search the Windows Security event log in Atlas Discover, narrow the search with fields, and turn it into a pipeline that counts and charts logons."
-tags: [StrikeQL, Discover, Quickstart]
+description: "Run your first StrikeQL searches in Atlas Discover: pick the data, filter records, then count and chart them with a pipeline."
+tags: [StrikeQL, Quickstart, Discover]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
-# Run your first query
+# Quickstart
 
-In this quickstart you search Windows Security events in Atlas **Discover**, narrow the search with fields the Windows pack produces, and add pipeline commands that count and chart logons. Each step shows the query and the result you should see.
+In this quickstart you search Windows System events in Atlas **Discover**, narrow the search with fields of the Windows pack, and add pipeline stages that count and chart changes to how Windows services start.
 
 ## Before you begin
 
-* Access to Atlas and its **Discover** page. See the [Atlas documentation](/docs/atlas).
-* The `discover:read` permission. See the [Platform documentation](/docs/platform) for roles and permissions.
-* The Windows pack installed on a Node Policy, so Windows Event Log records reach the `windows` Index and the **Windows** Data View exists. See the [Atlas documentation](/docs/atlas) for packs and Data Views.
-* A connected Indexer that holds the `windows` Index. See the [Platform documentation](/docs/platform) for Indexers.
+* You can open **Discover** and have the `discover:read` permission.
+* The Windows pack sends Windows events to the `windows` Index, so the **Windows** Data View has data.
 
-[Before you begin](../before-you-begin.md) lists how to check each item.
-
-## Open Discover and choose the data
-
-1. In Atlas, select **Discover**.
-2. Open the Data View selector and choose **Windows**. **All PolarStrike Data** searches every Index you are allowed to read.
-3. Open the time picker, and under **Common ranges** select **Last 24 hours**.
-
-Discover sends the time range with the request. You do not write it into the query. See [Time ranges](../reference/syntax/time-ranges.md) for the `earliest=` and `latest=` bounds you can add to the query text.
+[Before you begin](../before-you-begin.md) shows how to check both.
 
 ## Run a search
 
-Type the query below in the query bar and select **Search**.
+<figure><picture><source srcset="../.gitbook/assets/strikeql-quickstart-search-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-quickstart-search.webp" alt="Discover with the Windows Data View, a search for System events in the search bar, the time range, Search, and the matching records under the histogram"></picture><figcaption><p>A search lists the matching records under the histogram.</p></figcaption></figure>
 
-{% code title="Windows Data View | every Security event" %}
-```strikeql
-winlog.channel = "Security"
-```
-{% endcode %}
+1. **Data view**: in Atlas, go to **Discover** and pick **Windows**.
+2. **Search query**: type `winlog.channel = "System"`.
+3. **Time range**: pick **Last 7 days**. **Discover** sends the time range with the search, so you do not write it in the query.
+4. **Search** runs the search. It turns on once the query has been checked.
+5. **Documents** lists the matching records, newest first, with their number. Select a record to see all its fields.
 
-The **Documents** tab lists the matching records, newest first, and the histogram above it shows how many records arrived in each interval. The tab label shows the number of matches. Select a record to open its fields in a drawer, as a **Table** or as **JSON**.
-
-`winlog.channel` is a document field: the Windows pack writes the Event Log channel name into it. `=` compares the whole value and ignores letter case for text.
-
-<figure><picture><source srcset="../.gitbook/assets/strikeql-first-search-dark.png" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-first-search.png" alt="Discover searching the windows Index for Security events from the last 24 hours, with the Documents tab and histogram"></picture><figcaption><p>A filter search returns records in the Documents tab.</p></figcaption></figure>
+`winlog.channel` is a field of the event: the Windows pack writes the name of the Windows log into it. `=` compares the whole value and ignores letter case.
 
 ## Narrow the search
 
-Add the successful logon event ID and remove computer accounts.
+<figure><picture><source srcset="../.gitbook/assets/strikeql-quickstart-filter-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-quickstart-filter.webp" alt="The top values of the event ID field open from the field list in Discover, for the events of the Service Control Manager, with the Filter for and Filter out buttons of one value"></picture><figcaption><p>Add a term to the query from a field's top values.</p></figcaption></figure>
 
-{% code title="Windows Data View | successful logons by people and services" %}
+Keep only the events of the Service Control Manager, the part of Windows that starts and stops services:
+
+{% code title="Windows Data View | events of the Service Control Manager" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4624 AND NOT actor.user.name = "*$"
+winlog.channel = "System" AND metadata.product.name = "Service Control Manager"
 ```
 {% endcode %}
 
-* `4624` is the Windows event ID for a successful logon.
-* `"*$"` is a wildcard pattern. Computer account names end in `$`, so `NOT actor.user.name = "*$"` removes them.
-* A `*` or `?` inside any quoted value is a wildcard. The pattern always covers the whole value.
+`metadata.product.name` holds the name of the Windows component that wrote the event. `AND` keeps the records that match both terms.
 
-The **Documents** tab now lists only successful logons by accounts that are not computer accounts.
+You can also add a term from the field list. Under **Available fields**, select a field, such as `winlog.event_id`:
 
-### Add a clause from the field list
+1. **Top 9 values** lists the most common values of the field in the matching records, with the share of each. The number in the title is how many values it lists.
+2. **Filter for** adds the value to your query with `AND`, and runs the search again.
+3. **Filter out** adds the value inside `NOT ( )`, and runs the search again.
 
-1. In the field list, select `logon_type_id`. Discover shows its top values.
-2. Next to the value `10`, select **Filter for logon_type_id: 10**. Discover adds a `logon_type_id` clause to your query with `AND` and runs the search again.
-3. To exclude a value instead, select **Filter out logon_type_id: 10**. Discover adds the same clause inside `NOT ( )`.
+`7040` is the Windows event for a service whose start type changed. `winlog.event_data.param1` holds the name of the service, `winlog.event_data.param2` its old start type and `winlog.event_data.param3` its new one.
 
-`logon_type_id` holds the Windows logon type: `2` is an interactive logon, `3` a network logon and `10` a Remote Desktop logon.
+## Count with a pipeline
 
-## Turn the search into a pipeline
+<figure><picture><source srcset="../.gitbook/assets/strikeql-quickstart-pipeline-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-quickstart-pipeline.webp" alt="A pipeline result in Discover with the Statistics view selected, the line that says how the result was made, and a table of services with how often their start type changed"></picture><figcaption><p>A pipeline turns the records into a table.</p></figcaption></figure>
 
-Add `|` and a command. Everything before the first `|` is the filter, called stage 0. Each command after a `|` works on the rows the previous stage produced.
+Add `|` and a command. Everything before the first `|` picks records. Each stage after a `|` works on the rows of the stage before it.
 
-{% code title="Windows Data View | accounts with the most successful logons" %}
+{% code title="Windows Data View | the services whose start type changed most often" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4624 AND NOT actor.user.name = "*$"
-| stats count AS logons, dc(device.hostname) AS hosts by actor.user.name
-| sort -logons
+winlog.channel = "System" AND metadata.product.name = "Service Control Manager" AND winlog.event_id = 7040
+| stats count AS changes by winlog.event_data.param1
+| sort -changes
 | head 10
 ```
 {% endcode %}
 
-* `stats` groups the records by `actor.user.name` and computes two columns: `logons`, the number of records, and `hosts`, the number of distinct hosts.
-* `sort -logons` orders the rows from the highest count down.
-* `head 10` keeps the first 10 rows.
+1. **Statistics** shows the result as a table: one row for each service, with its number of `changes`. `stats` groups the records and counts them, `sort -changes` puts the highest count first, and `head 10` keeps ten rows.
+2. **N output rows** above the table says how many rows the pipeline returned, and **Complete input coverage** says that every data shard answered.
+3. **Visualization** draws the same result as a chart.
 
-The result replaces the **Documents** tab with a table of three columns: `actor.user.name`, `logons` and `hosts`. Discover opens **Visualization** with a bar chart because the result has one text column and number columns. Select **Statistics** to see the table. The line above the result shows the number of output rows and **Complete input coverage** when every data shard answered.
+## Chart it over time
 
-<figure><picture><source srcset="../.gitbook/assets/strikeql-first-pipeline-dark.png" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-first-pipeline.png" alt="Discover pipeline result with Statistics selected, listing accounts with their logon and host counts"></picture><figcaption><p>A pipeline result with the Statistics view selected.</p></figcaption></figure>
+<figure><picture><source srcset="../.gitbook/assets/strikeql-quickstart-timechart-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-quickstart-timechart.webp" alt="A timechart result in Discover drawn as a chart, with one series for each start type that services were set to"></picture><figcaption><p>timechart counts per day, with one series for each new start type.</p></figcaption></figure>
 
-## Chart logons over time
-
-{% code title="Windows Data View | successful and failed logons per hour" %}
+{% code title="Windows Data View | start type changes per day, by new start type" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id IN (4624, 4625) AND NOT actor.user.name = "*$"
-| eval outcome = if(winlog.event_id = "4624", "Success", "Failure")
-| timechart span=1h count by outcome
+winlog.channel = "System" AND metadata.product.name = "Service Control Manager" AND winlog.event_id = 7040
+| timechart span=1d count by winlog.event_data.param3
 ```
 {% endcode %}
 
-* `IN (4624, 4625)` matches successful and failed logons.
-* `eval` creates the `outcome` column for each record. In pipeline expressions the Windows pack compares `winlog.event_id` with a quoted value, as shown here.
-* `timechart span=1h count by outcome` counts records per hour and creates one column per `outcome` value.
-
-The result has a `_time` column and one column for each outcome that occurred, `Success` and `Failure`. Discover draws a line chart. Failures that rise while successes stay flat point to password guessing.
+1. **Visualization** draws one series for each value of `winlog.event_data.param3`, the new start type, such as `auto start`, `demand start` or `disabled`. `timechart span=1d` counts the records in each day.
+2. **Statistics** shows the same numbers as a table, with a `_time` column for the start of each day.
 
 ## Save the search
 
-1. Open **Search actions** and select **Save search**.
-2. Enter a name and save.
+<figure><picture><source srcset="../.gitbook/assets/strikeql-quickstart-save-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-quickstart-save.webp" alt="The Save search sheet opened from Search actions in Discover, with the query, the name and description fields and Save search"></picture><figcaption><p>Save a search to run it again later.</p></figcaption></figure>
 
-A saved search keeps the query, the time range and the selected columns. To open it later, go to **Saved Searches** and select **Run in Discover**.
+Open **Search actions** and select **Save as new saved search**.
 
-{% hint style="success" %}
-If every query in this page returned rows, your Data View, Index and permissions are set up correctly. A query that returns no rows with no error means that no records match in the time range you selected.
-{% endhint %}
+1. **Name**: a name that says what the search finds. It starts with the query text.
+2. **Description**: optional notes for whoever runs the search next.
+3. **Save search** saves the query with its Data View. **Cancel** closes the sheet without saving.
+
+See [Save and reuse searches](/docs/atlas/analytics/saved-searches.md).
+
+## If something goes wrong
+
+| You see | Why | What to do |
+| --- | --- | --- |
+| **Search** stays off | The query has an error, or it is still being checked | Fix the part that is underlined. Select **Expand StrikeQL editor** to read the message. See [Write queries in the editor](query-editor.md#read-the-check-messages). |
+| **No events match this search** | Nothing matches in the time range | Pick a longer time range, or check the Data View |
+| **The pipeline returned no output rows** | A stage, such as `where`, removed every row | Remove stages from the end until rows come back |
 
 ## Next steps
 
+* [Write queries in the editor](query-editor.md)
 * [Filter records with search patterns](search-patterns.md)
 * [Build tables and charts with pipelines](pipelines-in-practice.md)
-* [Fields](../reference/fields.md)
 * [How StrikeQL works](how-strikeql-works.md)

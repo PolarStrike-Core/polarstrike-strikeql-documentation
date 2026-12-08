@@ -1,17 +1,17 @@
 ---
-description: "Load the rows of a lookup table as the result with inputlookup."
-tags: [StrikeQL, Commands, Enrichment]
+description: "Read the rows of a lookup table with the StrikeQL inputlookup command."
+tags: [StrikeQL, Commands, inputlookup]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # inputlookup
 
-`inputlookup` replaces the current rows with the rows of a lookup table. Use it to read or check a lookup's content, or to start a pipeline from reference data.
+`inputlookup` replaces the current rows with the rows of a lookup table. Use it to read or check what a lookup holds, or to start a pipeline from reference data.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the inputlookup command" %}
 ```strikeql
 | inputlookup <table>
 ```
@@ -19,34 +19,44 @@ updatedAt: "2026-11-20"
 
 ## Arguments
 
-| Argument | Required | Description |
+| Argument | Required | What it does |
 | --- | --- | --- |
-| `<table>` | Yes | Exactly one lookup table name |
+| `<table>` | Yes | One lookup table name |
 
-## Behavior
+## How it works
 
-* The output columns are the table's key column and its other columns, with their original types.
-* Rows are sorted by the key.
-* `inputlookup` is an ordinary stage, so it follows a stage 0 filter; write `*`. It discards the rows of earlier stages.
-* Determinism: contextual. Execution profile: single execution owner.
+* The columns are the table's key column and its other columns, with their types.
+* The rows come sorted by the key.
+* `inputlookup` is a normal stage, so it comes after the first stage. Write `*` there. It drops the rows of the stages before it.
 
 ## Examples
 
 {% code title="Any Data View | read the Windows logon type table" %}
 ```strikeql
-* | inputlookup windows_logon_types
+*
+| inputlookup windows_logon_types
 ```
 {% endcode %}
 
-{% code title="Any Data View | weak Kerberos encryption types" %}
+{% code title="Any Data View | the weak Kerberos encryption types" %}
 ```strikeql
-* | inputlookup windows_kerberos_encryption_types
+*
+| inputlookup windows_kerberos_encryption_types
 | where kerberos_encryption_strength = "weak"
 | fields encryption_type, kerberos_encryption
 ```
 {% endcode %}
 
-## Related
+{% code title="Any Data View | how many Windows events each category names" %}
+```strikeql
+*
+| inputlookup windows_event_codes
+| stats count AS events by event_log, event_category
+| sort event_log, -events
+```
+{% endcode %}
+
+## Next steps
 
 * [lookup](lookup.md)
 * [outputlookup](outputlookup.md)

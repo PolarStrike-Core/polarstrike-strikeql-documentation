@@ -1,51 +1,53 @@
 ---
-description: "Return the planning and pruning profile of a query instead of its rows with explain."
-tags: [StrikeQL, Commands, Planning]
+description: "See how the Indexers would run a query, without running it, with the StrikeQL explain command."
+tags: [StrikeQL, Commands, explain, Performance]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # explain
 
-`explain` returns how the Indexers would run the query, its planning and pruning profile, instead of executing it. Use it to check whether a filter narrows the scan before you run an expensive query.
+`explain` returns the plan of the query, how the Indexers would run it and how much data they could skip, instead of running it. Use it to check that your filter narrows the search before you run a costly query.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the explain command" %}
 ```strikeql
-<query> | explain
+<query>
+| explain
 ```
 {% endcode %}
 
 ## Rules
 
-| Rule | Error |
-| --- | --- |
-| `explain` is the last stage | `SQL1012` |
-| It appears in the top-level query only, never in a subsearch | `SQL3013` |
-| It cannot be combined with `collect` or `outputlookup` | `SQL4005` |
+* `explain` is the last stage.
+* It can only be in the main query, never in a subsearch.
+* It cannot be used with `collect` or `outputlookup`.
+* It takes no arguments.
 
-`explain` takes no arguments. Execution profile: single execution owner.
+In **Discover**, **Search actions** also has **Explain query**, which shows the plan of a search without a pipeline. For a pipeline, the plan is in the details above its result. See [Keep queries fast](../../guides/performance.md).
 
 ## Examples
 
-{% code title="Windows Data View | profile a brute-force query before running it" %}
+{% code title="Windows Data View | see the plan of a summary before running it" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id IN (4625, 4771)
-| stats count AS failures by actor.user.name
-| where failures >= 10
+winlog.channel = "System" AND winlog.event_id IN (7036, 7040)
+| stats count AS changes by winlog.event_data.param1
+| where changes >= 10
 | explain
 ```
 {% endcode %}
 
-{% code title="Everything Data View | check which Indexes a source head selects" %}
+{% code title="Everything Data View | check which Indexes a from reads" %}
 ```strikeql
-from index=windows, index=auditd earliest=now-1h * | stats count by _index | explain
+from index=windows, index=metrics earliest=now-1h *
+| stats count by _index
+| explain
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
-* [Performance](../../guides/performance.md)
+* [Keep queries fast](../../guides/performance.md)
 * [Pipelines](../syntax/pipelines.md)
 * [Limits](../limits.md)

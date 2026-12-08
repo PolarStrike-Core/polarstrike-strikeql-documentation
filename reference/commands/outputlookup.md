@@ -1,17 +1,17 @@
 ---
-description: "Write the result of a query into a lookup table with outputlookup, for example to build an indicator list from a hunt."
-tags: [StrikeQL, Commands, Enrichment, Writes]
+description: "Replace the content of a lookup table with the result of a query, using the StrikeQL outputlookup command."
+tags: [StrikeQL, Commands, outputlookup, Writes]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # outputlookup
 
-`outputlookup` writes the rows of the result into a lookup table. The rows pass through unchanged, so you still see the result. Use it to turn a hunt into a list that later queries use with `lookup` or `IN lookup(...)`.
+`outputlookup` replaces the content of a lookup table with the rows of the result, in one step. The rows also pass through, so you still see the result. Use it to turn a hunt into a list that later queries read with `lookup` or `IN lookup(...)`.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the outputlookup command" %}
 ```strikeql
 | outputlookup <table> [key=<column>]
 ```
@@ -19,41 +19,47 @@ updatedAt: "2026-11-20"
 
 ## Arguments
 
-| Argument | Required | Description |
+| Argument | Required | What it does |
 | --- | --- | --- |
-| `<table>` | Yes | Target table name; it must be a safe lookup identifier |
-| `key=` | No | The column to use as the table key. May appear once and must name a column. |
+| `<table>` | Yes | The table to write. The name can use letters, digits and `_`. |
+| `key=` | No | The column to use as the table's key. Can appear once, and must name a column. |
 
 ## Rules
 
-* Exactly one write command per query, as the last stage, never inside a subsearch and never with `explain` (`SQL4005`).
-* A macro cannot add or change it (`SQL1028`).
-* The Indexer setting `lookups.allow_outputlookup` must allow writes, and your role must be allowed to write (`SQL4002`).
-* Determinism: effect. Execution profile: single execution owner.
+* A query can have one writing command, as its last stage. It cannot be in a subsearch, in a macro or with `explain`.
+* The Indexer Policy must have **Allow outputlookup to replace lookup tables** turned on. It is off by default.
+* You need the `indexes:manage` permission.
+* Before it runs, **Discover** asks you to confirm in **Run this terminal StrikeQL write?**. **Cancel** stops it.
+* The write happens once. If the connection drops and the Console tries again, it does not write twice.
 
 {% hint style="warning" %}
-`outputlookup` changes shared reference data: every later query, Detection Rule and dashboard that uses the table sees the written rows. The write runs once, under one owner, and returns a durable receipt; retrying the same operation does not write twice.
+`outputlookup` replaces the whole table, not just some rows. Every later query, Detection Rule and dashboard that uses the table sees the new content.
 {% endhint %}
+
+## Who can do what
+
+| You want to | Permission |
+| --- | --- |
+| Run a query that ends in `outputlookup` | `indexes:manage` |
+| Change the Indexer Policy setting | `indexer_policies:manage` |
 
 ## Examples
 
-{% code title="Linux SSH authentication Data View | external brute-force sources as a lookup" %}
+{% code title="Windows Data View | hosts with service start type changes, kept as a lookup" %}
 ```strikeql
-ssh.event = "failed"
-| where NOT is_internal_ip(src_endpoint.ip)
-| stats count AS failures by src_endpoint.ip
-| where failures >= 50
-| outputlookup ssh_bruteforce_sources key=src_endpoint.ip
+winlog.channel = "System" AND winlog.event_id = 7040
+| stats count AS changes by device.hostname
+| outputlookup windows_hosts_with_service_changes key=device.hostname
 ```
 {% endcode %}
 
 {% code title="Windows Data View | use the list in a later search" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4624 AND src_endpoint.ip IN lookup("ssh_bruteforce_sources")
+winlog.channel = "Microsoft-Windows-PowerShell/Operational" AND device.hostname IN lookup("windows_hosts_with_service_changes")
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [lookup](lookup.md)
 * [collect](collect.md)

@@ -1,65 +1,63 @@
 ---
-description: "Count, index, join, sort, filter and map multivalue fields in StrikeQL expressions."
+description: "Work with lists of values in StrikeQL with mvcount, mvindex, mvjoin, mvfilter, mvmap, any, all and the other multivalue functions."
 tags: [StrikeQL, Functions, Multivalue]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # Multivalue functions
 
-A multivalue is an ordered list of values: a JSON array field, or the result of `values()`, `list()`, `split()` and the functions on this page. A scalar acts as a one-element multivalue, and a JSON array stored as text is read as a multivalue. A result with more than 100,000 elements is null.
+A multivalue is an ordered list of values: a field that holds a list, or the result of `values()`, `list()`, `split()` and the functions on this page. A single value acts as a list of one, and a list stored as JSON text is read as a list. A result with more than 100,000 items is null.
 
 ## Reference
 
-In the examples, `answers` is the Windows DNS client answer list split into a multivalue: `eval answers = split(dns.answers, ";")`.
+In the examples, `ports` is a list of port numbers as text, such as the result of `split(winlog.event_data.LocalPorts, ",")`.
 
-| Signature | Returns | Description | Example |
+| Signature | Returns | What it does | Example |
 | --- | --- | --- | --- |
-| `mvcount(value: any)` | int | Number of elements | `mvcount(answers)` |
-| `mvindex(value: any, index: int)` | any | Element at a zero-based index; a negative index counts from the end (`-1` is the last) | `mvindex(answers, 0)` |
-| `mvjoin(value: any, delimiter: string)` | string | Join the elements' text with the delimiter | `mvjoin(hosts, ", ")` |
-| `mvdedup(value: any)` | `array<any>` | Remove duplicate elements, keeping the first of each | `mvdedup(sources)` |
-| `mvsort(value: any)` | `array<any>` | Sort elements by their text | `mvsort(hosts)` |
-| `mvappend(value: any, ...)` | `array<any>` | Concatenate values and multivalues | `mvappend(src_endpoint.ip, dst_endpoint.ip)` |
-| `mvrange(start: number, end: number, step: number = 1)` | `array<number>` | Numbers from `start` up to but not including `end`; `step` must be positive | `mvrange(0, 24, 6)` |
-| `mvzip(left: any, right: any, delimiter: string = ",")` | `array<string>` | Pair elements by position as `left<delimiter>right`; stops at the shorter list | `mvzip(users, hosts, "@")` |
-| `mvfind(value: any, pattern: string)` | int | Zero-based index of the first element that matches the regular expression; no match gives null | `mvfind(answers, "^::ffff:10\\.")` |
-| `mvfilter(predicate: any)` | `array<any>` | Keep the elements for which the predicate is true. The predicate must reference exactly one multivalue field, which stands for each element in turn. | `mvfilter(is_internal_ip(answers))` |
-| `mvmap(value: any, expression: any)` | `array<any>` | Evaluate the expression for each element; the field named in `value` stands for the element | `mvmap(answers, replace(answers, "^::ffff:", ""))` |
-| `any(field: any, condition: bool)` | bool | True when the condition holds for at least one element | `any(answers, is_internal_ip(answers))` |
-| `all(field: any, condition: bool)` | bool | True when the condition holds for every element; an empty multivalue gives true | `all(answers, is_internal_ip(answers))` |
+| `mvcount(value: any)` | int | The number of items | `mvcount(ports)` |
+| `mvindex(value: any, index: int)` | any | The item at a position counted from 0. A negative position counts from the end, so `-1` is the last item. | `mvindex(ports, 0)` |
+| `mvjoin(value: any, delimiter: string)` | string | Joins the text of the items with the delimiter | `mvjoin(hosts, ", ")` |
+| `mvdedup(value: any)` | `array<any>` | Removes repeated items and keeps the first of each | `mvdedup(ports)` |
+| `mvsort(value: any)` | `array<any>` | Sorts the items by their text | `mvsort(hosts)` |
+| `mvappend(value: any, ...)` | `array<any>` | Joins values and lists into one list | `mvappend(ports, "3389")` |
+| `mvrange(start: number, end: number, step: number = 1)` | `array<number>` | Numbers from `start` up to, but not including, `end`. `step` must be above 0. | `mvrange(0, 24, 6)` |
+| `mvzip(left: any, right: any, delimiter: string = ",")` | `array<string>` | Pairs items by position as `left<delimiter>right`, and stops at the end of the shorter list | `mvzip(names, ports, ":")` |
+| `mvfind(value: any, pattern: string)` | int | The position, counted from 0, of the first item that matches the regular expression. No match gives null. | `mvfind(ports, "^44")` |
+| `mvfilter(condition: any)` | `array<any>` | Keeps the items for which the condition is true. The condition must name exactly one multivalue field, which stands for each item in turn. | `mvfilter(tonumber(ports) < 1024)` |
+| `mvmap(value: any, expression: any)` | `array<any>` | Works out the expression for each item. The field named in `value` stands for the item. | `mvmap(ports, tonumber(ports))` |
+| `any(field: any, condition: bool)` | bool | True when the condition is true for at least one item | `any(ports, ports = "443")` |
+| `all(field: any, condition: bool)` | bool | True when the condition is true for every item. An empty list gives true. | `all(ports, tonumber(ports) < 1024)` |
 
 {% hint style="info" %}
-A plain comparison on a multivalue is already existential: `where answers = "198.51.100.7"` is true when any answer matches. `any()` states that intent explicitly; `all()` is the universal form.
+A comparison on a multivalue is already true when any item matches: `where ports = "443"` keeps a row when one of its ports is 443. `any()` says the same thing in so many words, and `all()` asks for every item.
 {% endhint %}
 
 ## Examples
 
-{% code title="Windows Data View | DNS lookups that resolved to an internal address" %}
+{% code title="Any Data View | try the functions on a known list" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-DNS-Client/Operational" AND _exists_:dns.answers
-| eval answers = split(dns.answers, ";")
-| eval answers = mvmap(answers, replace(answers, "^::ffff:", ""))
-| where any(answers, is_internal_ip(answers))
-| eval internal_answers = mvfilter(is_internal_ip(answers)), answer_count = mvcount(answers)
-| fields @timestamp, device.hostname, dns.question.name, internal_answers, answer_count
+*
+| makeresults
+| eval ports = split("443,80,3389,80", ",")
+| eval port_count = mvcount(ports), first_port = mvindex(ports, 0), unique_ports = mvjoin(mvdedup(ports), ", "), low_ports = mvfilter(tonumber(ports) < 1024), has_rdp = any(ports, ports = "3389")
+| fields port_count, first_port, unique_ports, low_ports, has_rdp
 ```
 {% endcode %}
 
-The DNS client writes IPv4 answers as IPv4-mapped IPv6 text (`::ffff:10.1.2.3`), so the second stage removes that prefix before the address tests.
-
-{% code title="Linux SSH authentication Data View | accounts tried from many sources" %}
+{% code title="Windows Data View | the event IDs and hosts of each Application provider" %}
 ```strikeql
-ssh.event = "failed"
-| stats values(src_endpoint.ip) AS sources by actor.user.name
-| eval source_count = mvcount(sources), first_source = mvindex(sources, 0), all_sources = mvjoin(sources, ", ")
-| where source_count >= 5
-| sort -source_count
+winlog.channel = "Application"
+| stats values(winlog.event_id) AS event_ids, values(device.hostname) AS hosts by metadata.product.name
+| eval id_count = mvcount(event_ids), id_list = mvjoin(event_ids, ", ")
+| sort -id_count
+| fields metadata.product.name, id_count, id_list, hosts
+| head 10
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [mvexpand](../commands/mvexpand.md)
 * [makemv and nomv](../commands/makemv-and-nomv.md)
-* [Expressions](../syntax/expressions.md#multivalue-comparison)
+* [Expressions](../syntax/expressions.md#comparisons-with-several-values)

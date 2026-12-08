@@ -1,54 +1,56 @@
 ---
-description: "Parse, serialize, validate and navigate JSON in StrikeQL with parse_json, to_json, isjson and spath."
+description: "Read JSON text and structured values in StrikeQL with parse_json, to_json, isjson and spath."
 tags: [StrikeQL, Functions, JSON]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # Structured data functions
 
-These functions move between JSON text and native structured values. JSON parsing is bounded to 100,000 nodes, and a JSON object with a duplicate key is invalid, so the same text can never parse to two different values.
+These functions turn JSON text into structured values and back, and read values out of either. They read at most 100,000 JSON parts. A JSON object with the same key twice is invalid, so the same text can never give two different values.
 
 ## Reference
 
-| Signature | Returns | Description | Example |
+| Signature | Returns | What it does | Example |
 | --- | --- | --- | --- |
-| `parse_json(value: string)` | any | Parse JSON text into a native object, array, string, number, boolean or null. Invalid JSON gives null. Alias `fromjson`. | `parse_json(winlog.event_data.Properties)` |
-| `to_json(value: any)` | string | Serialize a value as canonical JSON with object keys in lexical order. Accepts null. Alias `tojson`. | `to_json(mitre.techniques)` |
-| `isjson(value: string)` | bool | True when the text is valid, unambiguous JSON. Accepts null (false). Aliases `is_json`, `json_valid`. | `isjson(winlog.event_data.Payload)` |
-| `spath(value: any, path: string)` | any | Extract a value from JSON text or a structured value. The extracted JSON type is kept. A missing path gives null. | `spath(winlog.event_data.Payload, "Action")` |
+| `parse_json(value: string)` | any | Turns JSON text into an object, list, text, number, true or false, or null. Invalid JSON gives null. Also `fromjson`. | `parse_json(winlog.event_data.Json)` |
+| `to_json(value: any)` | string | Writes a value as JSON, with object keys in alphabetical order. Accepts null. Also `tojson`. | `to_json(collector.inputs)` |
+| `isjson(value: string)` | bool | True when the text is valid JSON with no repeated keys. Null gives false. Also `is_json` and `json_valid`. | `isjson(winlog.event_data.Json)` |
+| `spath(value: any, path: string)` | any | Reads one value from JSON text or a structured value, and keeps its JSON type. A path that is not there gives null. | `spath(collector, "inputs[*].kind")` |
 
 ## spath paths
 
-| Path form | Example | Selects |
+| Form | Example | Reads |
 | --- | --- | --- |
 | Dotted path | `"a.b.c"` | Nested keys |
-| Array index | `"answers[0]"` | One element, zero-based |
-| Wildcard | `"answers[*].data"` | Every element, as a multivalue |
-| Quoted key | `"root['child key']"` | A key that is not a plain identifier |
-| JSON Pointer (RFC 6901) | `"/answers/0/data"` | Starts with `/`; `~0` is `~` and `~1` is `/` |
+| List item | `"inputs[0]"` | One item, counted from 0 |
+| Every item | `"inputs[*].kind"` | One key from every item, as a multivalue |
+| Quoted key | `"root['child key']"` | A key with spaces or other characters |
+| JSON Pointer | `"/inputs/0/kind"` | Starts with `/`. Write `~0` for `~` and `~1` for `/`. |
 
-A path may be at most 64 KiB and 256 steps.
+A path can be at most 64 KiB long and have at most 256 steps.
 
 ## Examples
 
-{% code title="Alerts Data View | serialize the MITRE ATT&CK techniques of each alert" %}
+{% code title="Metrics Data View | the input kinds of each Node, as JSON" %}
 ```strikeql
-data_stream = "polarstrike.detection.alerts"
-| eval techniques = to_json(mitre.techniques)
-| stats count by rule.name, techniques
+data_stream = "polarstrike.node.metrics"
+| eval input_kinds = to_json(spath(collector, "inputs[*].kind"))
+| stats latest(input_kinds) AS input_kinds by instance
 ```
 {% endcode %}
 
-{% code title="Any Data View | parse JSON text and read nested values" %}
+{% code title="Any Data View | read nested values from JSON text" %}
 ```strikeql
-* | makeresults
-| eval doc = parse_json("{\"process\": {\"name\": \"rundll32.exe\", \"args\": [\"comsvcs.dll\", \"MiniDump\"]}}")
-| eval name = spath(doc, "process.name"), second_arg = spath(doc, "/process/args/1"), valid = isjson("{\"a\": 1}")
+*
+| makeresults
+| eval doc = parse_json("{\"service\": {\"name\": \"Spooler\", \"ports\": [135, 445]}}")
+| eval name = spath(doc, "service.name"), second_port = spath(doc, "/service/ports/1"), valid = isjson("{\"a\": 1}")
+| fields name, second_port, valid
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [String functions](string.md)
 * [Multivalue functions](multivalue.md)

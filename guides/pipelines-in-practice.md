@@ -1,216 +1,204 @@
 ---
-description: "Aggregate, rank, compute, chart and enrich Telemetry with StrikeQL pipeline commands, and place lookups where their columns exist."
-tags: [StrikeQL, Pipelines, Lookups]
+description: "Count, rank, compute, chart and enrich records with StrikeQL pipelines in Discover, and put lookups where their columns exist."
+tags: [StrikeQL, Pipelines, Lookups, Discover]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # Build tables and charts with pipelines
 
-A pipeline is a filter followed by commands separated by `|`. Each command receives the rows of the stage before it and passes its own rows on. This page builds the tables and charts that the Windows pack dashboards use, and shows where lookups must go so that their columns exist when you need them.
+A pipeline is a filter followed by commands, each after a `|`. Each command takes the rows of the stage before it and passes its own rows on. This page builds the tables and charts that the Windows pack dashboards use, in **Discover** with the **Windows** Data View.
 
-## Before you begin
-
-* Access to Atlas **Discover** and the `discover:read` permission. See the [Atlas documentation](/docs/atlas) and the [Platform documentation](/docs/platform).
-* The Windows pack installed, with data in the `windows` Index and the **Windows** Data View selected. See the [Atlas documentation](/docs/atlas).
-* A filter that selects the records you want. See [Filter records with search patterns](search-patterns.md).
+| You want to | Read |
+| --- | --- |
+| Count records per group | [Count and group with stats](#count-and-group-with-stats) |
+| Draw counts over time | [Chart over time](#chart-over-time) |
+| Add names and meanings from a lookup table | [Enrich rows with lookups](#enrich-rows-with-lookups) |
+| See the most common values as a chart | [Rank values with top and rare](#rank-values-with-top-and-rare) |
+| Compute new columns, thresholds and outliers | [Compute columns and filter on them](#compute-columns-and-filter-on-them) |
 
 ## Count and group with stats
 
-`stats` replaces the rows with one row per group. Name each result with `AS`.
+<figure><picture><source srcset="../.gitbook/assets/strikeql-pipelines-stats-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-pipelines-stats.webp" alt="A stats pipeline in Discover with the Statistics view, the line that says how many rows the pipeline returned, and a table with one row for each kind of error report"></picture><figcaption><p>stats turns records into one row per group.</p></figcaption></figure>
 
-{% code title="Windows Data View | failed logons per account" %}
+{% code title="Windows Data View | the most frequent Windows error reports" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625 AND NOT actor.user.name = "*$"
-| stats count AS failures, dc(src_endpoint.ip) AS sources by actor.user.name
-| sort -failures
+winlog.channel = "Application" AND metadata.product.name = "Windows Error Reporting" AND winlog.event_id = 1001
+| stats count AS reports, latest(@timestamp) AS last_seen by winlog.event_data.EventName
+| sort -reports
 | head 10
 ```
 {% endcode %}
 
-The result has the columns `actor.user.name`, `failures` and `sources`, one row per account, at most 10 rows. Without `AS`, the column is named after the function, such as `count`.
+1. **Statistics** shows the result as a table, with one column for each group field and each result.
+2. **N output rows** says how many rows the pipeline returned. **Complete input coverage** says that every data shard answered.
+3. Each row is one group: here one kind of report, with its count and the time of the latest one.
 
-## Rank values with top and rare
+Name each result with `AS`. Without it, the column is named after the function, such as `count` or `latest(@timestamp)`. `stats` keeps only its results and its `by` fields: every other field is gone after it. See [stats](../reference/commands/stats.md) and [Aggregate functions](../reference/functions/aggregate.md).
 
-{% code title="Windows Data View | the ten most frequent Sysmon process images" %}
-```strikeql
-winlog.channel = "Microsoft-Windows-Sysmon/Operational" AND winlog.event_id = 1
-| top 10 process.file.path
-```
-{% endcode %}
-
-`top` returns `process.file.path`, `count` and `percent`. `rare 10 process.parent_process.file.path` returns the least frequent values in the same shape, which is a quick way to find unusual parent processes.
-
-## Compute columns and filter on them
-
-`eval` adds a column per row. `where` keeps the rows for which an expression is true. A `where` after `stats` works as a threshold.
-
-{% code title="Windows Data View | failure ratio by account" %}
-```strikeql
-winlog.channel = "Security" AND winlog.event_id IN (4624, 4625) AND NOT actor.user.name = "*$" AND NOT logon_type_id IN (0, 5)
-| eval failed = if(winlog.event_id = "4625", 1, 0)
-| stats count AS attempts, sum(failed) AS failures, dc(src_endpoint.ip) AS sources by actor.user.name
-| where failures > 0
-| eval failure_pct = round(100 * failures / attempts, 1)
-| sort -failures
-| head 25
-```
-{% endcode %}
-
-This is the **Failure ratio by account** panel of the **Windows | Authentication** dashboard. Each row shows an account's attempts, failures, distinct sources and failure percentage.
-
-{% hint style="info" %}
-Text comparisons in `eval` and `where` are exact and case-sensitive, unlike `=` in the filter. Use `lower(actor.user.name) = "administrator"` to ignore case, `like(actor.user.name, "adm-%")` for SQL wildcards and `match(actor.user.name, "^svc[-_]")` for a regular expression. Quoted `*` is not a wildcard in `where`.
-{% endhint %}
-
-## Chart over time
-
-`timechart` buckets records by the primary time field, `@timestamp` on Atlas Indexes, and creates one column per value of its `by` field.
-
-{% code title="Windows Data View | Defender detections per hour by severity" %}
-```strikeql
-winlog.channel = "Microsoft-Windows-Windows Defender/Operational" AND winlog.event_id IN (1006, 1015, 1116)
-| timechart span=1h count by threat.severity
-```
-{% endcode %}
-
-The result has a `_time` column and one column per `threat.severity` value. `timechart` accepts one `by` field. To group time by two fields, bucket with `bin` and group with `stats`:
-
-{% code title="Windows Data View | failed logons per hour and host" %}
-```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625
-| bin @timestamp span=1h AS hour
-| stats count AS failures by hour, device.hostname
-```
-{% endcode %}
-
-## Shape the table
+### Shape the table
 
 | Command | Use it to | Example |
 | --- | --- | --- |
-| `table`, `fields` | Keep only the named columns, in order; `fields - a, b` removes columns | `table @timestamp, device.hostname, actor.user.name` |
-| `rename` | Give a column a readable name | `rename actor.user.name AS account` |
-| `sort` | Order rows; `-` for descending, `NULLS_LAST` to move empty values down | `sort -failures NULLS_LAST` |
-| `head`, `tail` | Keep the first or last N rows | `head 25` |
-| `dedup` | Keep the first row for each combination of values | `dedup actor.user.name, src_endpoint.ip` |
-| `fillnull` | Replace empty values | `fillnull value=0 failures` |
+| `table`, `fields` | Keep the named columns, in order. `fields - a, b` removes columns. | `table @timestamp, device.hostname, winlog.event_id` |
+| `rename` | Give a column a readable name | `rename winlog.event_data.EventName AS report` |
+| `sort` | Order rows. `-` sorts from highest to lowest. | `sort -reports` |
+| `head`, `tail` | Keep the first or last N rows | `head 10` |
+| `dedup` | Keep the first row for each value | `dedup winlog.event_data.param1` |
+| `fillnull` | Replace missing values | `fillnull value=0 reports` |
 
-{% code title="Windows Data View | latest Remote Desktop logons as a table" %}
+## Chart over time
+
+<figure><picture><source srcset="../.gitbook/assets/strikeql-pipelines-timechart-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-pipelines-timechart.webp" alt="A timechart pipeline in Discover drawn as a line chart with one series for each Windows log that received error events"></picture><figcaption><p>timechart counts per time bucket, with one series for each value of its by field.</p></figcaption></figure>
+
+{% code title="Windows Data View | error events per hour, by Windows log" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4624 AND logon_type_id IN (10, 12)
-| table @timestamp, device.hostname, actor.user.name, src_endpoint.ip
-| sort -@timestamp
-| head 50
+winlog.level IN (1, 2)
+| timechart span=1h count by winlog.channel
 ```
 {% endcode %}
 
-## Compare each group with the whole
+1. **Visualization** draws the result. A result with a `_time` column and number columns is drawn as lines.
+2. Each series is one value of the `by` field, here one Windows log.
+3. **Statistics** shows the same numbers as a table, with a `_time` column for the start of each hour.
 
-`eventstats` adds group-wide aggregates to every row without collapsing them. The ML detector pack uses this to flag outliers.
+The **Application errors over time** panel of the **Windows | Applications** dashboard uses the same shape, with `winlog.channel = "Application"` in the filter and `by metadata.product.name`. `timechart` counts by `@timestamp`, the time field of Atlas Indexes. It takes one `by` field. To count by time and two fields, bucket the time with `bin` and group with `stats`:
 
-{% code title="Windows Data View | hosts with an unusual number of successful logons" %}
+{% code title="Windows Data View | errors per hour, by log and provider" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4624
-| stats count AS logons by device.hostname
-| eventstats avg(logons) AS mean, stdev(logons) AS spread
-| where logons > mean + 3 * spread
-| sort -logons
+winlog.channel IN ("System", "Application") AND winlog.level IN (1, 2)
+| bin @timestamp span=1h AS hour
+| stats count AS errors by hour, winlog.channel, metadata.product.name
 ```
 {% endcode %}
 
-Each remaining row is a host whose logon count is more than three standard deviations above the mean of all hosts.
+A `by` field with hundreds of values gives hundreds of series. Use `timechart` for a few series, and `stats ... by` for many groups. See [timechart](../reference/commands/timechart.md).
 
 ## Enrich rows with lookups
 
-A lookup table adds columns to rows whose field value matches the table's key column. The Windows pack installs four tables:
+<figure><picture><source srcset="../.gitbook/assets/strikeql-pipelines-lookup-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-pipelines-lookup.webp" alt="A pipeline result in Discover where an event_name column, added by the automatic lookup of the Windows pack, names each System event ID"></picture><figcaption><p>The Windows pack names each event with an automatic lookup.</p></figcaption></figure>
+
+{% code title="Windows Data View | System events with their names" %}
+```strikeql
+winlog.channel = "System" AND metadata.product.name = "Service Control Manager"
+| stats count AS events by winlog.event_id, event_name, event_outcome
+| sort -events
+```
+{% endcode %}
+
+1. **winlog.event_id** comes from the event.
+2. **event_name** and **event_outcome** come from the `windows_event_codes` lookup table, which the Windows pack applies to every pipeline on the `windows` Index.
+
+A lookup table adds columns to rows whose field value matches the table's key column. The Windows pack installs these tables:
 
 | Table | Key | Columns it adds | Applied |
 | --- | --- | --- | --- |
 | `windows_event_codes` | `winlog.event_key` | `event_name`, `event_category`, `event_log`, `event_outcome` | Automatically |
-| `windows_logon_types` | `logon_type_id` | `logon_type` | Automatically |
+| `windows_logon_types` | `logon_type_id` | `logon_type`, `logon_type_description` | Automatically, `logon_type` only |
 | `windows_kerberos_encryption_types` | `winlog.event_data.TicketEncryptionType` | `kerberos_encryption`, `kerberos_encryption_strength` | Automatically |
 | `windows_logon_failure_codes` | `code` | `failure_reason` | With the `lookup` command |
+| `windows_laps_password_properties` | `property_key` | `laps_password_attribute` | With the `lookup` command |
 
-### Explicit lookups
+### Automatic lookup columns
 
-`lookup <table> <field>` matches `<field>` against the table's key column. Add `OUTPUT` to choose the columns.
+An automatic lookup runs before the first command of every pipeline on its Index. Its columns exist from the first `|` on, but not in the filter, and not in the **Documents** tab of a search without a pipeline. Filter on them in a stage:
 
-{% code title="Windows Data View | why logons fail" %}
+{% code title="Windows Data View | events the Windows pack marks as failures" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625
-| eval reason_code = if(winlog.event_data.SubStatus = "0x0", winlog.event_data.Status, winlog.event_data.SubStatus)
-| stats count AS failures, dc(actor.user.name) AS accounts by reason_code
-| lookup windows_logon_failure_codes reason_code
+winlog.channel = "System"
+| where event_outcome = "failure"
+| stats count AS failures by metadata.product.name, event_name
 | sort -failures
 ```
 {% endcode %}
 
-Each row gains `failure_reason`, such as `Wrong password` for `0xc000006a`.
+`event_outcome = "failure"` before the first `|` matches nothing, because the lookup has not run yet.
 
-### A lookup column exists only after its lookup stage
+### Add a lookup yourself
 
-A column that a lookup adds does not exist in the stages before the lookup. This query returns no rows, because `where` runs before `failure_reason` exists:
+`lookup <table> <field>` matches the field against the table's key column. `OUTPUT` picks the columns to add, and `AS` renames them. You need it when the key is not in the row the automatic lookup sees, for example after `stats`, which keeps only its groups:
 
-{% code title="Wrong order | where runs before the lookup" %}
+{% code title="Windows Data View | name the events after counting them" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625
-| eval reason_code = if(winlog.event_data.SubStatus = "0x0", winlog.event_data.Status, winlog.event_data.SubStatus)
-| stats count AS failures by reason_code
-| where failure_reason = "Wrong password"
-| lookup windows_logon_failure_codes reason_code
-```
-{% endcode %}
-
-Move the `lookup` before the `where`:
-
-{% code title="Right order | the lookup runs first" %}
-```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625
-| eval reason_code = if(winlog.event_data.SubStatus = "0x0", winlog.event_data.Status, winlog.event_data.SubStatus)
-| stats count AS failures by reason_code
-| lookup windows_logon_failure_codes reason_code
-| where failure_reason = "Wrong password"
-```
-{% endcode %}
-
-### Automatic lookups
-
-An automatic lookup runs as an invisible first command of every pipeline on its Index. Its columns exist from the first `|` on, but not in the filter. On the `windows` Index:
-
-{% code title="Windows Data View | Security events by event name" %}
-```strikeql
-winlog.channel = "Security"
-| stats count AS events by winlog.event_id, event_name
+winlog.channel = "System"
+| stats count AS events by winlog.event_key
+| lookup windows_event_codes winlog.event_key OUTPUT event_name AS name, event_category AS category
+| where isnotnull(name)
+| table name, category, events
 | sort -events
-| head 20
 ```
 {% endcode %}
 
-The result names each event ID, such as `Failed logon` for `4625`. A filter such as `event_name = "Failed logon"` before the first `|` matches nothing, because the enrichment has not run yet. Filter on it in a pipeline stage instead: `winlog.channel = "Security" | where event_name = "Failed logon"`.
+A column that a lookup adds does not exist in the stages before the lookup. Put `where name = ...` after the `lookup` stage, never before it. See [lookup](../reference/commands/lookup.md).
 
-Automatic lookups apply only to pipelines:
+## Rank values with top and rare
 
-* The **Documents** tab of a plain search never shows lookup columns.
-* A dashboard **Custom visualization** panel takes a filter and runs as an aggregation, so its buckets cannot use lookup columns. Use a **StrikeQL pipeline** panel for them. See [Write queries for dashboards and reports](dashboards-and-reports.md).
+<figure><picture><source srcset="../.gitbook/assets/strikeql-pipelines-top-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-pipelines-top.webp" alt="A top pipeline in Discover drawn as a bar chart of the Windows components that write the most System events"></picture><figcaption><p>A ranking is drawn as bars, one for each value.</p></figcaption></figure>
 
-## How Discover draws a pipeline result
+{% code title="Windows Data View | the Windows components that write the most System events" %}
+```strikeql
+winlog.channel = "System" AND metadata.product.name = "Microsoft-Windows-*"
+| top 8 metadata.product.name
+```
+{% endcode %}
 
-**Visualization** picks a chart from the shape of the result. **Statistics** always shows the table.
+1. **Visualization** picks the chart from the shape of the result. `top` returns one text column and two number columns, `count` and `percent`, so the result is drawn as bars.
+2. Each bar is one value, with its count and its share of the matching records.
+
+`rare 8 metadata.product.name` returns the least frequent values in the same shape, a quick way to find unusual sources.
 
 | Result shape | Chart |
 | --- | --- |
-| A `_time` column and at least one number column | Line |
-| One row with one number and no text column | Single value |
-| One text column and one number column, at most 12 rows | Donut |
-| One text column and number columns otherwise | Bar |
-| Any other shape | Table only |
+| A `_time` column and at least one number column | Lines |
+| One row with one number and no text column | One large number |
+| One text column and one number column, 12 rows or fewer | Donut |
+| One text column and number columns otherwise | Bars |
+| Any other shape | The table only |
 
-An interactive pipeline returns at most 1,000 output rows. When a result reaches that limit, Discover says so. Add `sort` and `head` to choose which rows you see.
+## Compute columns and filter on them
+
+`eval` adds a column to each row. `where` keeps the rows for which an expression is true. A `where` after `stats` works as a threshold.
+
+{% code title="Windows Data View | applications that crashed three times or more" %}
+```strikeql
+winlog.channel = "Application" AND metadata.product.name = "Application Error" AND winlog.event_id = 1000
+| stats count AS crashes, values(application.faulting_module) AS modules by application.name
+| where crashes >= 3
+| sort -crashes
+```
+{% endcode %}
+
+{% hint style="info" %}
+After the first `|`, text comparisons are exact and case-sensitive, unlike `=` in the filter. Use `lower(field) = "value"` to ignore case, `like(field, "svc-%")` for SQL wildcards and `match(field, "^svc[-_]")` for a regular expression. A quoted `*` is not a wildcard in `where`.
+{% endhint %}
+
+`eventstats` adds group results to every row without collapsing them. This compares each hour with all hours:
+
+{% code title="Windows Data View | hours with far more Application events than usual" %}
+```strikeql
+winlog.channel = "Application"
+| bin @timestamp span=1h AS hour
+| stats count AS events by hour
+| eventstats avg(events) AS mean, stdev(events) AS spread
+| where events > mean + 2 * spread
+| sort -events
+```
+{% endcode %}
+
+Each remaining row is an hour with more than two standard deviations above the mean. See [eventstats](../reference/commands/eventstats.md) and [Expressions](../reference/syntax/expressions.md).
+
+## If something goes wrong
+
+| You see | Why | What to do |
+| --- | --- | --- |
+| **The pipeline returned no output rows** | A stage, often `where`, removed every row | Remove stages from the end until rows come back |
+| A column is empty after `stats` | `stats` keeps only its results and its `by` fields | Add the field to `by`, or aggregate it with `values()` or `latest()` |
+| A lookup column is empty in `where` | The `where` runs before the lookup stage | Move the `lookup` stage before the `where` |
+| **The final table reached the 1,000-row interactive limit.** | **Discover** returns at most 1,000 pipeline rows | Aggregate, or end with `sort` and `head` |
 
 ## Next steps
 
 * [Write Detection Rule and hunting queries](detections-and-hunting.md)
 * [Write queries for dashboards and reports](dashboards-and-reports.md)
-* [lookup](../reference/commands/lookup.md)
-* [stats](../reference/commands/stats.md)
+* [Commands](../reference/commands/README.md)
 * [Keep queries fast](performance.md)

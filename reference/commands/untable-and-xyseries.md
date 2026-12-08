@@ -1,17 +1,17 @@
 ---
-description: "Unpivot a wide table into row, name and value triples with untable, and pivot triples back into a matrix with xyseries."
-tags: [StrikeQL, Commands, Reshaping]
+description: "Turn a wide table into rows of three with the StrikeQL untable command, or rows of three into a table with xyseries."
+tags: [StrikeQL, Commands, untable, xyseries]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # untable and xyseries
 
-`untable` turns a wide table into a long one: one row per non-null cell, as `(row, name, value)` triples. `xyseries` does the reverse: it pivots triples into a matrix. The two commands are inverses.
+`untable` turns a wide table into a long one: one row for each cell that has a value, as a row name, a column name and a value. `xyseries` does the opposite: it turns rows of three into a table. Each undoes the other.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the untable and xyseries commands" %}
 ```strikeql
 | untable <row field> <name field> <value field>
 | xyseries <row field> <column field> <value field>
@@ -20,40 +20,39 @@ updatedAt: "2026-11-20"
 
 ## Arguments
 
-Both commands take exactly three field names; any other number is an error.
+Both commands take exactly three field names. Any other number is refused.
 
-| Command | Argument 1 | Argument 2 | Argument 3 |
+| Command | First | Second | Third |
 | --- | --- | --- | --- |
-| `untable` | Existing column that identifies each row, kept as is | New column that receives the old column names | New column that receives the cell values |
-| `xyseries` | Column whose values become rows | Column whose values become column names | Column whose values fill the cells |
+| `untable` | A column that names each row, kept as it is | A new column that gets the old column names | A new column that gets the cell values |
+| `xyseries` | The column whose values become rows | The column whose values become column names | The column whose values fill the cells |
 
-## Behavior
+## How it works
 
-* `untable` skips null cells, so a sparse `timechart` result unpivots cleanly.
-* `xyseries` keeps rows in first-seen order and sorts the new columns by label. Two input rows with the same row and column values are an error: aggregate them first.
-* `xyseries` produces at most 256 columns (`SQL5002`).
-* Execution profile: global coordinator stage.
+* `untable` skips empty cells, so a `timechart` with gaps turns into rows cleanly.
+* `xyseries` keeps the rows in the order it first meets them, and sorts the new columns by name. Two rows with the same row and column values are refused, so sum them up first.
+* `xyseries` makes at most 256 columns.
 
 ## Examples
 
-{% code title="Windows Data View | long form of an hourly per-host timechart" %}
+{% code title="Windows Data View | an hourly timechart per channel, as one row per hour and channel" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625
-| timechart span=1h count by device.hostname
-| untable _time host failures
-| where failures > 0
+winlog.channel IN ("System", "Application", "Windows PowerShell")
+| timechart span=1h count by winlog.channel
+| untable _time channel events
+| where events > 0
 ```
 {% endcode %}
 
-{% code title="Linux sudo Data View | matrix of users by sudo event" %}
+{% code title="Windows Data View | a table of hosts by channel" %}
 ```strikeql
-sudo.event IN ("elevate", "auth_failure", "denied")
-| stats count AS events by actor.user.name, sudo.event
-| xyseries actor.user.name sudo.event events
+*
+| stats count AS events by device.hostname, winlog.channel
+| xyseries device.hostname winlog.channel events
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [timechart](timechart.md)
 * [chart](chart.md)

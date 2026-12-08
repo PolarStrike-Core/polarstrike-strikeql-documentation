@@ -1,63 +1,62 @@
 ---
-description: "Detect an ordered chain of events per key with sequence, with a time window and a cancelling until predicate."
-tags: [StrikeQL, Commands, Correlation, Detection]
+description: "Find events that happen in a set order for the same key with the StrikeQL sequence command."
+tags: [StrikeQL, Commands, sequence, Detection]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # sequence
 
-`sequence` detects ordered attack chains. For each key, it looks for events that match stage 1, then stage 2, and so on, in time order, within an optional window. Each completed chain emits one row and the key starts over.
+`sequence` finds chains of events in a set order. For each key, it looks for an event that matches stage 1, then one that matches stage 2, and so on, in time order, within an optional time limit. Each complete chain gives one row, and the key starts over.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the sequence command" %}
 ```strikeql
-| sequence BY <field> [, <field> ...] [<stage 1 predicate>] THEN [<stage 2 predicate>] [THEN [...] ...] [UNTIL [<predicate>]] [WITHIN <span>]
+| sequence BY <field> [, <field> ...] [<stage 1 condition>] THEN [<stage 2 condition>] [THEN [...] ...] [UNTIL [<condition>]] [WITHIN <span>]
 ```
 {% endcode %}
 
 ## Arguments
 
-| Argument | Required | Description |
+| Argument | Required | What it does |
 | --- | --- | --- |
-| `BY <fields>` | Yes, first | The key. With several fields, the whole chain must happen on the same combination, for example the same user on the same host. |
-| `[<predicate>]` stages | Yes, at least two | Bracketed expressions joined by `THEN`. An empty stage is an error. |
-| `UNTIL [<predicate>]` | No | An event that matches it cancels the key's chain in progress. It never counts as a stage. |
-| `WITHIN <span>` | No | The whole chain must complete within this span from its first stage. An expired chain resets. Default: no limit. |
+| `BY <fields>` | Yes, first | The key. With several fields, the whole chain must happen on the same set of values, such as the same user on the same host. |
+| `[<condition>]` stages | Yes, at least two | Conditions in square brackets, joined by `THEN`. An empty stage is refused. |
+| `UNTIL [<condition>]` | No | An event that matches it cancels the chain the key has in progress. It never counts as a stage. |
+| `WITHIN <span>` | No | The whole chain must finish within this time of its first stage. A chain that runs out of time starts over. No limit by default. |
 
 ## Output
 
-One row per completed chain:
+One row for each complete chain:
 
 | Column | Value |
 | --- | --- |
-| `BY` fields | The key |
-| `_time` | Time of the first stage (RFC 3339 UTC) |
-| `duration` | Seconds from the first to the last stage |
-| `stages` | Number of stages in the chain |
+| The `BY` fields | The key |
+| `_time` | When the first stage happened, in UTC |
+| `duration` | Seconds from the first stage to the last |
+| `stages` | How many stages the chain has |
 
-Matching is greedy and single-pass per key. Execution profile: single execution owner.
+Each key is read once, in time order, and each stage takes the first event that matches it.
 
 ## Examples
 
-{% code title="Windows Data View | account created, then added to a privileged group, within an hour" %}
+{% code title="Windows Data View | a service set to disabled and then stopped, within an hour" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id IN (4720, 4728, 4732, 4756)
-| eval account_sid = coalesce(winlog.event_data.MemberSid, winlog.event_data.TargetSid)
-| sequence BY account_sid [winlog.event_id = "4720"] THEN [in(winlog.event_id, "4728", "4732", "4756")] WITHIN 1h
+winlog.channel = "System" AND winlog.event_id IN (7040, 7036)
+| sequence BY device.hostname, winlog.event_data.param1 [winlog.event_id = "7040" AND winlog.event_data.param3 = "disabled"] THEN [winlog.event_id = "7036" AND winlog.event_data.param2 = "stopped"] WITHIN 1h
 ```
 {% endcode %}
 
-{% code title="Linux SSH authentication Data View | failures, then a success, unless the source is blocked first" %}
+{% code title="Windows Data View | a PowerShell engine start, a provider start and a script block on one host" %}
 ```strikeql
-ssh.event IN ("failed", "accepted", "policy_denied")
-| sequence BY src_endpoint.ip, actor.user.name [ssh.event = "failed"] THEN [ssh.event = "failed"] THEN [ssh.event = "accepted"] UNTIL [ssh.event = "policy_denied"] WITHIN 10m
+winlog.channel IN ("Windows PowerShell", "Microsoft-Windows-PowerShell/Operational") AND winlog.event_id IN (400, 600, 4104, 403)
+| sequence BY device.hostname [winlog.event_id = "400"] THEN [winlog.event_id = "600"] THEN [winlog.event_id = "4104"] UNTIL [winlog.event_id = "403"] WITHIN 10m
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [transaction](transaction.md)
-* [Detections and hunting](../../guides/detections-and-hunting.md)
+* [Write Detection Rule and hunting queries](../../guides/detections-and-hunting.md)
 * [Expressions](../syntax/expressions.md)

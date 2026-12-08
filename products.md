@@ -1,93 +1,77 @@
 ---
-description: "See which PolarStrike products accept or generate StrikeQL, where you write it in each Console, and which Indexes and fields each product queries."
-tags: [StrikeQL, Atlas, Forecast, Polaris, Frontier]
+description: "See where each PolarStrike product uses StrikeQL, which Indexes it reads, and what stays the same everywhere."
+tags: [StrikeQL, Products, Atlas, Forecast, Polaris]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # StrikeQL across products
 
-Every product that reads Indexer data uses the same StrikeQL compiler, so a query means the same thing everywhere. What differs is where you write it, whether the editor accepts a full pipeline or a filter only, and which Indexes and fields the product's data uses.
+Every product that reads Indexer data uses the same StrikeQL rules, so a query means the same thing everywhere. What differs is where you write it, whether the editor takes a whole pipeline or a filter only, and which Indexes and fields the product reads.
 
-<figure><picture><source srcset=".gitbook/assets/strikeql-products-dark.svg" media="(prefers-color-scheme: dark)"><img src=".gitbook/assets/strikeql-products.svg" alt="Atlas, Forecast, Polaris, Frontier and the platform knowledge bases send StrikeQL through the Control Plane to the Indexers that hold their Indexes"></picture><figcaption><p>Products author or generate StrikeQL; the Control Plane validates it and the Indexers run it against each product's Indexes.</p></figcaption></figure>
+Whichever product sends a query, the Control Plane checks it with the same rules, the Indexers run it on the Indexes that product reads, and the product shows the result as records, a table, a chart, an alert or evidence.
 
 ## Summary
 
-| Product | How it uses StrikeQL | Indexes it queries | Grammar |
+| Product | How it uses StrikeQL | Indexes it reads | What you can write |
 | --- | --- | --- | --- |
-| Atlas | You write queries in **Discover**, **Saved Searches**, **Dashboards**, **Detection Rules**, **Reports** and **Baselines**, and filters in Index and Indexer settings | `main`, `internal`, `metrics`, `audit`, `alerts`, `security` and every pack Index, such as `windows` and `auditd` | Full pipelines; filter-only in some settings |
-| Forecast | You write collection and graph queries; Forecast generates StrikeQL for detections and its own reads | `forecast-activity`, `forecast-intelligence`, `forecast-observations`, `forecast-queue`, `forecast-source-records`; generated Detection Rules run on Atlas telemetry | Filter and pipeline |
-| Polaris | Investigation steps run StrikeQL searches through the Atlas connection and record the executed query | Atlas Indexes | Pipelines |
-| Frontier | Generates a fixed-scope filter to read AI indicator records | `audit` | Filter |
-| Platform knowledge bases | Generate `retrieve` queries for knowledge base search | The knowledge base's own Index (`rag` model) | `retrieve` source head |
-
-Products without a StrikeQL surface today: Keystone, Breaker, Avalanche, Hardcopy, Pitfall and Ranger.
+| Atlas | You write queries in **Discover**, saved searches, dashboards, Detection Rules, reports and baselines, and filters in some settings | `main`, `internal`, `metrics`, `audit`, `alerts`, `security` and every pack Index, such as `windows` | Whole pipelines, or a filter only in some settings |
+| Forecast | You write collection and graph queries, and Forecast writes Detection Rule queries from indicators | Its own Indexes. Its Detection Rules run on Atlas Indexes. | Filters and pipelines |
+| Polaris | Investigation steps search Atlas data and keep the query they ran | Atlas Indexes | Pipelines |
+| Platform knowledge bases | Knowledge base search runs `retrieve` queries | The knowledge base's own Index | `retrieve` |
 
 ## Atlas
 
-Atlas is the main StrikeQL product. Its Indexes use the `telemetry` model, so `@timestamp` is the time field and the metadata fields in [Fields](reference/fields.md) are available.
+Atlas is where you write most StrikeQL. Its Indexes have `@timestamp` as the time field, and the record fields in [Fields](reference/fields.md).
 
 | Where | What you write | Permission |
 | --- | --- | --- |
-| **Discover** | A full pipeline against the selected Data View | `discover:read` |
-| **Saved Searches** | **StrikeQL query** and an optional **Scope filter** | `discover:read` |
-| **Dashboards** | A pipeline per panel and an optional panel filter | `dashboards:read`, `dashboards:manage` to edit |
-| **Detection Rules** | The rule query; the shipped packs' rules start with `_index = "<pack Index>"` | `detection_rules:read`, `detection_rules:manage` to edit |
-| **Reports** | Pipelines in scheduled reports | `reports:read` |
-| **Baselines** | **StrikeQL filter**, filter only | `alerts:read` |
-| **Indexes**, record erasure | **Filter**, filter only; a match-all filter is refused | `indexes:redact` |
-| Indexer Policy security editors and collector source **When** conditions | Filter only | See the [Atlas documentation](/docs/atlas) |
+| **Discover** | A whole pipeline on the Data View you pick | `discover:read` |
+| Saved searches | **StrikeQL query**, and an optional **Scope filter** | `logs:read`, `logs:saved_searches:manage` to edit |
+| Dashboards | A pipeline for each panel | `dashboards:read`, `dashboards:manage` to edit |
+| Detection Rules | The rule query. The rules of the packs start with `_index = "<pack Index>"`. | `detection_rules:read`, `detection_rules:manage` to edit |
+| Reports | Pipelines in scheduled reports | `reports:read` |
+| Baselines | **StrikeQL filter**, a filter only | `baselines:read` |
 
-Fields depend on the pack that parsed the data: `winlog.*` from the Windows pack, `audit.*` from Linux auditd, `ssh.*` from Linux SSH authentication, `asa.*` from Cisco ASA firewall, plus the shared names such as `actor.user.name` and `src_endpoint.ip`. Pack macros and lookups, such as `windows_auth_failures` and `windows_logon_types`, are available in every Atlas query.
+Fields come from the pack that parsed the data, such as `winlog.*` from the Windows pack, and shared names such as `device.hostname`. The macros and lookup tables of the packs, such as `windows_sysmon` and `windows_event_codes`, work in every Atlas query.
 
-{% code title="Windows Data View | an Atlas Detection Rule query (win-bruteforce-account)" %}
+{% code title="Windows Data View | the query of the Windows pack rule for a stopped or disabled security service" %}
 ```strikeql
-_index = "windows" AND (winlog.channel = "Security" AND winlog.event_id IN (4625, 4771)) | stats count AS failures, dc(src_endpoint.ip) AS sources, values(src_endpoint.ip) AS source_addresses, values(device.hostname) AS reporting_hosts by actor.user.name | where failures >= 10
+_index = "windows" AND winlog.channel = "System" AND metadata.product.name = "Service Control Manager" AND ((winlog.event_id = 7036 AND winlog.event_data.param2 = "stopped") OR (winlog.event_id = 7040 AND winlog.event_data.param3 = "disabled")) AND winlog.event_data.param1 IN ("*Defender*", "Windows Event Log", "*Firewall*", "Security Center")
 ```
 {% endcode %}
 
 ## Forecast
 
-Forecast stores intelligence in its own Indexes, which use the `telemetry` model. StrikeQL appears in three places:
+Forecast keeps intelligence in its own Indexes. StrikeQL appears in three places:
 
-* **Collection sources**: in a requirement's collection dialog, the **StrikeQL query** field defines what a collection source gathers.
+* **Collection sources**: the **StrikeQL query** field of a collection source sets what it gathers.
 * **Investigations**: the investigation canvas has a **Graph query** editor.
-* **Indicators to detections**: from selected published indicators, Forecast generates a StrikeQL detection query and shows it in a StrikeQL editor before it creates the Detection Rule in Atlas. Atlas runs it as a Detection Rule over Atlas telemetry. Each indicator becomes `field: "value"` match clauses on the telemetry fields of its type, ORed together; a domain also matches its subdomains with `*.domain`.
-
-Forecast also accepts `strikeql` as the language of hunt content in sharing packages.
+* **Indicators to Detection Rules**: from the published indicators you pick, Forecast writes a StrikeQL query and shows it in a StrikeQL editor before it creates the Detection Rule in Atlas. Each indicator becomes `field: "value"` terms on the fields of its type, joined with `OR`. A domain also matches its subdomains with `*.domain`.
 
 {% hint style="warning" %}
-`*` and `?` are wildcards in any quoted StrikeQL value, with no escape. Forecast relies on this for subdomain matching. An indicator value that itself contains `*` or `?` matches as a pattern.
+In any quoted StrikeQL value, `*` and `?` are always wildcards, and they cannot be escaped. Forecast relies on this to match subdomains. An indicator value that itself contains `*` or `?` matches as a pattern.
 {% endhint %}
+
+See [Hunt for Forecast indicators in Atlas](guides/hunt-forecast-indicators.md).
 
 ## Polaris
 
-A Polaris investigation can search Atlas telemetry. Each telemetry-search step stores the StrikeQL it executed and its result, so you can rerun the exact query in Atlas **Discover**. Fields and Indexes are those of the Atlas realm the connection reads.
-
-## Frontier
-
-Frontier lists AI indicator records from the `audit` Index. It builds the filter `resource.type = "ai_ioc"` and ANDs your search text as one quoted free-text term.
-
-{% code title="Audit Data View | the Frontier AI indicator filter with search text" %}
-```strikeql
-resource.type = "ai_ioc" AND "prompt injection"
-```
-{% endcode %}
+A Polaris investigation can search Atlas data. Each search step keeps the StrikeQL it ran and its result, so you can run the same query again in Atlas **Discover**. The fields and Indexes are those of the Atlas realm the investigation reads.
 
 ## Platform knowledge bases
 
-Knowledge base search embeds the question and sends a `retrieve` query to the knowledge base's Index, restricted with `filter=` to that knowledge base and its embedding space. See [retrieve](reference/commands/retrieve.md).
+Knowledge base search turns the question into a vector and sends a `retrieve` query to the knowledge base's Index, narrowed with `filter=` to that knowledge base. See [retrieve](reference/commands/retrieve.md).
 
 ## What stays the same
 
-* One compiler and one version default for every product.
-* The same error codes, limits and diagnostics. See [Error codes](reference/error-codes.md).
-* Your data access restrictions apply in every product, including inside subsearches.
+* The same language rules and the same language version in every product.
+* The same checks, limits and messages. See [Limits](reference/limits.md).
+* Your role's limits on Indexes, records and fields apply in every product, inside subsearches too.
 
-## Related
+## Next steps
 
 * [Sources](reference/syntax/sources.md)
 * [Fields](reference/fields.md)
-* [Atlas documentation](/docs/atlas)
-* [Forecast documentation](/docs/forecast)
-* [Polaris documentation](/docs/polaris)
+* [Discover](/docs/atlas/analytics/discover.md)
+* [Detection Rules](/docs/atlas/security/detection-rules.md)

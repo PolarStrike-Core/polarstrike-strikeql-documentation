@@ -1,135 +1,141 @@
 ---
-description: "Keep StrikeQL queries fast and inside their limits: narrow the time range, filter in stage 0, name fields before wide stages, and choose exact or approximate aggregation."
-tags: [StrikeQL, Performance, Limits]
+description: "See what a StrikeQL search will read before you run it, read how a pipeline ran, and write queries that read less and finish sooner."
+tags: [StrikeQL, Performance, Explain]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-28"
+updatedAt: "2026-12-05"
 ---
 
 # Keep queries fast
 
-A query's cost is decided mostly before any command runs: by how many segments the Indexers open, how many records they scan, and how many columns and rows the pipeline holds in memory. This page shows how to keep each of those small, and how to read the cost before you run a query.
+Most of a query's cost is decided before any command runs: how much stored data the Indexers open, how many records they read, and how many columns the pipeline keeps. This page shows how to see that cost, and how to keep it small.
 
-## Before you begin
+| You want to | Read |
+| --- | --- |
+| See what a search will read before you run it | [Preview what a search reads](#preview-what-a-search-reads) |
+| See how a pipeline ran across the Indexers | [Read how a pipeline ran](#read-how-a-pipeline-ran) |
+| Make the Indexers skip data | [Filter before the first stage](#filter-before-the-first-stage) |
+| Avoid the 256-column limit | [Name the fields you need](#name-the-fields-you-need) |
+| Run a search that needs more time | [Give long searches more time](#give-long-searches-more-time) |
 
-* Access to Atlas **Discover** and the `discover:read` permission. See the [Atlas documentation](/docs/atlas) and the [Platform documentation](/docs/platform).
-* Data in an Index, such as the `windows` Index of the Windows pack. See the [Atlas documentation](/docs/atlas).
-* An understanding of stage 0 and pipeline stages. See [How StrikeQL works](how-strikeql-works.md).
+## Preview what a search reads
 
-## Read the cost first
+<figure><picture><source srcset="../.gitbook/assets/strikeql-performance-explain-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-performance-explain.webp" alt="The Explain query sheet for a search of System errors and warnings, with the stored segments and records the search reads, its workload, how the search narrows step by step and the query as it runs"></picture><figcaption><p>Explain query shows what a search will read, without running it.</p></figcaption></figure>
 
-For a filter search, open **Search actions** in **Discover** and select **Explain query (cost preview)**. The preview shows:
+Run a search without a pipeline, open **Search actions** and select **Explain query**.
 
-* **Segments to read** and **Records to scan**, estimated from segment manifests.
-* **Workload**: the admission lane the query runs in, and when it stops.
-* **How the search narrows**: segments left **In the time window**, **After field filters** and **After message terms**.
+1. **What the search reads**: **Segments to read** and **Records to scan**, estimated from what each Indexer knows about its stored data.
+2. **Workload**: the queue the search waits in, short or long, and when it stops.
+3. **How the search narrows**: the stored segments left after each step, from **Stored** to **In the time window**, **After field filters** and **After message terms**. The fewer that remain, the faster the search.
+4. **Query**: the search as the Indexer runs it, after the Data View and your role's limits are added.
 
-<figure><picture><source srcset="../.gitbook/assets/strikeql-explain-plan-dark.png" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-explain-plan.png" alt="The cost preview of a Windows Security failed logon search, showing segments to read, records to scan, the workload lane and how the search narrows"></picture><figcaption><p>Explain query (cost preview) for a filter search on the windows Index.</p></figcaption></figure>
+**Explain query** works on a search without a pipeline. For a pipeline, read the details above its result, or end the pipeline with `| explain`, which returns the plan instead of rows. See [explain](../reference/commands/explain.md).
 
-A pipeline returns its planning profile when you add the `explain` command as the last stage:
+## Read how a pipeline ran
 
-{% code title="Windows Data View | planning profile of a pipeline" %}
+<figure><picture><source srcset="../.gitbook/assets/strikeql-performance-pipeline-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-performance-pipeline.webp" alt="The details above a pipeline result in Discover, with the number of output rows, the input coverage, how the answers were combined and how many data shards answered"></picture><figcaption><p>The details above a pipeline result say how complete it is and how it was combined.</p></figcaption></figure>
+
+1. **N output rows**: how many rows the pipeline returned.
+2. **Complete input coverage** or **Partial input coverage**: whether every data shard the query needed answered.
+3. How the Control Plane combined the answers of the Indexers, such as **Single contributor result** or **Global aggregate merge**. See [How StrikeQL works](how-strikeql-works.md#how-a-query-runs-across-indexers).
+4. **N of M data shards answered.** A missing shard makes the result partial.
+
+## Filter before the first stage
+
+Terms before the first `|` let the Indexers skip stored data and records. A `where` runs only after the records are read.
+
+{% code title="Windows Data View | slower: the event ID is tested after every System record is read" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625
-| stats count by device.hostname
-| explain
+winlog.channel = "System"
+| where winlog.event_id = "7040"
+| stats count AS changes by winlog.event_data.param1
 ```
 {% endcode %}
 
-`explain` returns the planning profile instead of rows. It cannot be combined with `collect` or `outputlookup`.
+{% code title="Windows Data View | faster: the filter picks the records first" %}
+```strikeql
+winlog.channel = "System" AND winlog.event_id = 7040
+| stats count AS changes by winlog.event_data.param1
+```
+{% endcode %}
 
-## Narrow the time range
+Not every term can skip data. Exact values (`=` and `IN` without wildcards), contains without wildcards (`:`) and number ranges can. `NOT`, wildcards, regular expressions, CIDR blocks and free text cannot: the Indexer reads every record and tests it. Put at least one exact term, such as the channel and the event ID, beside them.
 
-The time window is the first thing an Indexer uses to skip segments. It also decides the admission lane:
+Pick the shortest time range that answers the question. The time range is the first thing an Indexer uses to skip data, and it also picks the queue:
 
-| Lane | When | Default limit of concurrent queries per Indexer |
+| Queue | When | Searches that run at the same time on one Indexer |
 | --- | --- | --- |
-| Interactive | A window of 2 hours or less over named Indexes | 16 |
-| Analytical | A window wider than 2 hours, an open-ended window, or a wildcard Index selection | 4 |
+| Short | 2 hours or less, over named Indexes | 16 by default |
+| Long | More than 2 hours, an open time range, or a wildcard Index | 4 by default |
 
-The limits are the Indexer Policy defaults. A query that finds its lane full waits its turn; it is not refused. The wait counts toward the query deadline (30 seconds by default), and a query that has not finished by then fails with `SQL5004`. For long hunts, select **Run as background job** in **Search actions**. A background job runs the same query under the longer job deadline, and you collect the result when it finishes.
+A search that finds its queue full waits its turn. The wait counts toward the query timeout. See [Limits](../reference/limits.md#indexer-policy-query-settings).
 
-## Filter in stage 0, not in where
+## Name the fields you need
 
-Clauses before the first `|` let the Indexers skip segments and records. A `where` clause runs only after the records are read.
+A pipeline keeps its rows in a table of at most 256 columns. How many columns it starts with depends on its commands:
 
-{% code title="Slower | the filter work happens after the scan" %}
+* When the pipeline builds a new table from named fields, the Indexer loads only the fields it names, plus `@timestamp`, `_severity`, `_message` and `_index`. These commands build a new table: `stats`, `timechart`, `chart`, `top`, `rare`, `xyseries`, `transaction`, `sequence`, `table` or `fields` with a list of names, `makeresults` and `inputlookup`.
+* Otherwise the table starts with every field the matching records carry. Windows events carry many different `winlog.event_data` fields, so thousands of events can carry more than 256.
+
+A pipeline that keeps whole records, such as one that ends with `| head 20`, keeps every field. So does a pipeline where one of these stages comes before the first table-building command: `fields -`, `fillnull` without a field list, `addtotals`, `transpose`, `untable`, a wildcard in `fields`, `rename` or `foreach`, or `rename` to a name nothing else uses.
+
+{% code title="Windows Data View | may pass 256 columns: whole records of every System event" %}
 ```strikeql
-winlog.channel = "Security"
-| where winlog.event_id = "4625"
-| stats count AS failures by device.hostname
-```
-{% endcode %}
-
-{% code title="Faster | stage 0 selects the failed logons" %}
-```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625
-| stats count AS failures by device.hostname
-```
-{% endcode %}
-
-Not every clause can skip a segment. Exact values (`=`, `IN` without wildcards), contains (`:` without wildcards) and number ranges on document fields can, when the segment keeps statistics for that field. `NOT`, wildcards, regular expressions, CIDR blocks and free text never skip a segment: the Indexer reads it and tests each record. Put at least one exact clause, such as the channel and event ID, beside them.
-
-## Name your fields before wide stages
-
-A pipeline holds its rows in a table of at most 256 columns. How many columns the table starts with depends on the commands:
-
-* When the pipeline contains a command that builds a new table from named inputs, the Indexer loads only the fields the pipeline names, plus the display fields of the Index (`@timestamp`, `_severity`, `_message` and `_index` on Atlas Indexes). These commands are `stats`, `timechart`, `chart`, `top`, `rare`, `xyseries`, `transaction`, `sequence`, `table` or `fields` with a list of names, `makeresults` and `inputlookup`.
-* Otherwise the table starts with every field that the matching records carry. Windows events carry many different `winlog.event_data.*` fields, so the union across thousands of events can pass 256 columns.
-
-A pipeline that returns whole rows, such as `| head 20`, keeps every field. So does a pipeline in which one of these stages comes before the first table-building command: `fields -` (removing columns), `fillnull` without a field list, `addtotals`, `transpose`, `untable`, a wildcard in `fields`, `rename` or `foreach`, or `rename` to a name nothing else uses.
-
-When the table would pass 256 columns, the query fails with `SQL5002` and the message tells you to name the fields you need with `fields` or `table`, or to aggregate with `stats`, before any stage that reads whole rows.
-
-{% code title="May exceed 256 columns | whole rows of every Security event" %}
-```strikeql
-winlog.channel = "Security"
+winlog.channel = "System"
 | head 20
 ```
 {% endcode %}
 
-{% code title="Stays small | only the named fields are loaded" %}
+{% code title="Windows Data View | stays small: only the named fields are loaded" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4624
-| table @timestamp, device.hostname, actor.user.name, logon_type_id, src_endpoint.ip
+winlog.channel = "System"
+| table @timestamp, device.hostname, metadata.product.name, winlog.event_id, _message
 | head 20
 ```
 {% endcode %}
 
-For browsing whole records, run the filter alone. The **Documents** tab pages through records and does not build a pipeline table.
+To browse whole records, run the filter alone. The **Documents** tab pages through records and builds no pipeline table.
 
-## Keep groups and rows bounded
+## Give long searches more time
 
-* A scan has no row ceiling and a pipeline's working set has no fixed size: the Indexer charges it to its query memory and moves it to encrypted spill files on its disk when memory is short. What bounds a large query is the query deadline (`SQL5004`). A pipeline whose rows pass between Indexers is held to 250,000 rows and 64 MiB on the way (`SQL5002`). A query never returns a silently cut result.
-* `timechart ... by field` creates one column per value. A `by` field with hundreds of values, such as `process.file.path`, passes the column limit. Use `stats ... by` for many groups and `timechart` for a few series.
-* Discover and dashboard pipelines return at most 1,000 output rows. End wide results with `sort` and `head`.
-* A subsearch in `IN [ ... ]` returns at most 10,000 rows by default, and a membership list expands to at most 64 KiB. Over either limit, the query fails with `SQL5005` or `SQL5006`.
+A search that does not finish within the query timeout, 30 seconds by default, stops with **The query ran out of time**. Before you give it more time, narrow it:
 
-## Choose exact or approximate aggregation
+* Shorten the time range, or add exact terms before the first `|`.
+* Group many values with `stats ... by`, and keep `timechart ... by` for a few series. Each `by` value of `timechart` is a column.
+* End wide results with `sort` and `head`. **Discover** and dashboards return at most 1,000 pipeline rows.
 
-Exact functions keep every distinct value in memory. Their approximate counterparts use fixed memory:
+When the search really needs more time, select **Run as background job** in **Search actions**. A background job runs the same query under the job timeout, 600 seconds by default, and you open its result when it finishes.
 
-| Exact | Approximate | Method |
-| --- | --- | --- |
-| `dc(field)` | `estdc(field)` | HyperLogLog |
-| `median(field)` | `estmedian(field)` | t-digest |
-| `perc95(field)` | `estperc95(field)` | t-digest |
+### Exact or approximate counts
 
-{% code title="Windows Data View | approximate distinct sources per account" %}
+Exact functions keep every distinct value in memory. Their approximate forms use a fixed amount of memory:
+
+| Exact | Approximate |
+| --- | --- |
+| `dc(field)` | `estdc(field)` |
+| `median(field)` | `estmedian(field)` |
+| `perc95(field)` | `estperc95(field)` |
+
+{% code title="Windows Data View | approximate number of distinct script blocks per hour" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625
-| stats estdc(src_endpoint.ip) AS sources by actor.user.name
+winlog.channel = "Microsoft-Windows-PowerShell/Operational" AND winlog.event_id = 4104
+| timechart span=1h estdc(winlog.event_data.ScriptBlockId) AS script_blocks
 ```
 {% endcode %}
 
-A result that used an approximate function is marked approximate, and Discover shows **Calculated values are approximate.** Keep exact functions in Detection Rules, where a threshold must count exactly.
+A result that used an approximate function shows **Calculated values are approximate.** Keep exact functions in Detection Rules, where a threshold must count exactly.
 
-## Use rollups for long time charts
+## If something goes wrong
 
-When rollups are configured for an Index, a match-all `| timechart span=<seconds> count` (also `dc`, `min` or `max`, with no `by` and no filter) can be served from pre-aggregated buckets instead of raw records. The cost preview shows **Rollups** as **Can be used** when routing is on.
+| You see | Why | What to do |
+| --- | --- | --- |
+| **The query ran out of time** | The search read more than it could within the query timeout | Narrow the time range or the filter, or use **Run as background job** |
+| pipeline working set exceeds 256 columns | A stage keeps whole records with more than 256 different fields | Name the fields with `table` or `fields`, or aggregate with `stats`, before that stage |
+| **Pipeline cost plans are available in the pipeline execution details; search explain accepts filter documents only.** | **Explain query** was selected for a pipeline | Read the details above the pipeline result, or end the pipeline with `\| explain` |
+| **Partial input coverage** | A data shard did not answer | Check the Indexers, then run the query again |
 
 ## Next steps
 
+* [How StrikeQL works](how-strikeql-works.md)
 * [Fix query errors and refusals](errors-and-limits.md)
 * [Limits](../reference/limits.md)
-* [How StrikeQL works](how-strikeql-works.md)
 * [explain](../reference/commands/explain.md)

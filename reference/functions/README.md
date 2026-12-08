@@ -1,26 +1,26 @@
 ---
-description: "Find every StrikeQL scalar and aggregate function, its aliases and the page that documents it."
+description: "Find every StrikeQL function, its other names and the page that describes it."
 tags: [StrikeQL, Functions, Reference]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # Functions
 
 StrikeQL has two kinds of functions:
 
-* **Scalar functions** compute one value per row. You call them in `eval`, `where` and `let`, in the predicates of `transaction` and `sequence`, and in `foreach` templates.
-* **Aggregate functions** compute one value per group. You call them in `stats`, `eventstats`, `streamstats`, `timechart`, `chart` and `defagg`.
+* **Scalar functions** compute one value for each row. You call them in `eval`, `where` and `let`, in the conditions of `transaction` and `sequence`, and in `foreach` templates.
+* **Aggregate functions** compute one value for each group. You call them in `stats`, `eventstats`, `streamstats`, `timechart`, `chart` and `defagg`.
 
-Function names and aliases are case-insensitive. An aggregate in an expression is error `SQL3007`; a scalar in `stats` is error `SQL3008`.
+Function names ignore letter case. An aggregate inside `eval` or `where` is refused, and so is a scalar function where an aggregate belongs. As you type a function name in a StrikeQL editor, the editor shows its arguments. See [Write queries in the editor](../../guides/query-editor.md).
 
-## Signatures
+## How signatures are written
 
-Each page lists signatures as `name(parameter: type, ...) -> return type`. A `?` after a parameter marks it optional, `= value` shows its default, and `...` marks a parameter that repeats. Optional parameters can also be passed by name: `round(traffic.bytes, precision = 2)`. See [Expressions](../syntax/expressions.md#function-calls).
+Each page writes a function as `name(argument: type, ...)`, followed by what it returns. A `?` after an argument means you can leave it out, `= value` shows the value used when you leave it out, and `...` means the argument can repeat. You can give an optional argument by name: `round(share, precision = 1)`. See [Expressions](../syntax/expressions.md#function-calls).
 
-## Null handling
+## Missing and invalid values
 
-Unless a page says otherwise, a scalar function returns null when a required argument is null, and returns null instead of an error when its input is invalid (for example `tonumber("abc")` or `base64decode` of text that is not Base64). Aggregates skip null values.
+Unless a page says otherwise, a scalar function returns null when a required argument is null. It also returns null, not an error, when its input is invalid, for example `tonumber("abc")`, or `base64decode` of text that is not Base64. Aggregates skip null values.
 
 ## Scalar functions
 
@@ -42,11 +42,11 @@ Unless a page says otherwise, a scalar function returns null when a required arg
 | --- | --- |
 | [Aggregate](aggregate.md) | `count` (`c`), `sum`, `avg` (`mean`), `min`, `max`, `range`, `rate`, `increase`, `dc` (`distinct_count`), `estdc` (`estcount`, `estdistinct_count`), `median`, `perc<N>` (`p<N>`, `percentile<N>`), `estperc<N>`, `estmedian`, `stdev` (`stddev`), `stdevp` (`stddevp`), `var` (`variance`), `varp`, `first`, `last`, `earliest`, `latest`, `mode`, `values`, `list` |
 
-## User-defined functions
+## Your own functions
 
-Define your own scalar functions with [let](../commands/let.md), compound aggregates with [defagg](../commands/defagg.md) and pipeline fragments with [defpipe](../commands/defpipe.md).
+Define your own scalar functions with [let](../commands/let.md), your own aggregates with [defagg](../commands/defagg.md) and reusable pipeline pieces with [defpipe](../commands/defpipe.md).
 
-## Related
+## Next steps
 
 * [Expressions](../syntax/expressions.md)
 * [eval](../commands/eval.md)

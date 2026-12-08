@@ -1,149 +1,136 @@
 ---
-description: "Write StrikeQL queries for Atlas Detection Rules, express thresholds and ordered sequences, run hunting queries, and tune false positives."
+description: "Hunt with StrikeQL in Discover, turn a search into a Detection Rule query, and write thresholds, ordered chains and exclusions that keep alerts useful."
 tags: [StrikeQL, Detection Rules, Hunting]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # Write Detection Rule and hunting queries
 
-A Detection Rule runs a StrikeQL query on a schedule and raises alerts from what it returns. A hunting query is the same language run by hand in **Discover**. This page shows how rules run their queries, how to write thresholds and sequences, which hunting queries the shipped packs use, and how to tune out false positives.
+A hunting query is a search you run by hand in **Discover**. A Detection Rule runs the same kind of query on a schedule and raises alerts from what it returns. Write the query in **Discover** first, check what it returns, then turn it into a rule.
 
-## Before you begin
+| You want to | Read |
+| --- | --- |
+| Find unusual activity and keep only what crosses a limit | [Hunt with a threshold](#hunt-with-a-threshold) |
+| Find events that happen in a set order | [Find events in order](#find-events-in-order) |
+| Keep a search, add it to a hunt or start a rule from it | [Turn a search into a rule](#turn-a-search-into-a-rule) |
+| Write the query of a Detection Rule | [Write the rule query](#write-the-rule-query) |
+| Keep known activity out of results and alerts | [Leave out known activity](#leave-out-known-activity) |
 
-* Access to Atlas **Detection Rules** and **Discover**. See the [Atlas documentation](/docs/atlas).
-* Permissions, documented in the [Platform documentation](/docs/platform): `detection_rules:read` to view rules, `detection_rules:manage` to create and edit them, `detection_rules:test` for **Test query**, `detection_rules:deploy` to enable or disable a rule, `detection_rules:run` for **Run now**, and `discover:read` for hunting.
-* A pack installed with data, such as the Windows pack with the `windows` Index. See the [Atlas documentation](/docs/atlas).
-* Pipelines you can write and read. See [Build tables and charts with pipelines](pipelines-in-practice.md).
+## Hunt with a threshold
 
-## How a rule runs its query
+<figure><picture><source srcset="../.gitbook/assets/strikeql-hunt-threshold-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-hunt-threshold.webp" alt="A threshold pipeline in Discover with the Statistics view and the rows of the applications that crashed three times or more, with their faulting modules"></picture><figcaption><p>A pipeline that ends in where keeps only the groups over the limit.</p></figcaption></figure>
 
-| Setting | Field in the rule editor | Behavior |
-| --- | --- | --- |
-| Schedule | **Run every (seconds)** or **Cron expression** | The rule runs at each boundary. The default interval is 300 seconds; the allowed range is 30 seconds to 30 days. |
-| Window | **Lookback window (seconds)** | Each run queries from the scheduled time minus the lookback up to the scheduled time. A pack rule that sets no lookback uses the realm default of 300 seconds. |
-| Scope | **Scope**: **Index patterns** or **Data view** | The Indexes the query reads. |
-| Alert cap | **Max alerts per run** | At most this many alerts per run. The default is 100. |
-
-What becomes an alert depends on the query:
-
-* **A filter query** (no `|`): one alert per run when anything matched, with the match count.
-* **A pipeline**: one alert per output row, up to **Max alerts per run**. Every column of the row is kept in the alert evidence. A numeric `count` column becomes the alert's match count.
-
-The Control Plane validates every rule query strictly when you save or enable the rule. A rule query must be read-only: `collect` and `outputlookup` are refused. A run also needs complete input. If a data shard does not answer, or the pipeline output exceeds 1,000 rows, the run fails and publishes no alerts. Keep pipeline rules aggregated so that they return few rows.
-
-{% hint style="info" %}
-Pack rule queries contain `_index = "${index}"`. The pack installer replaces `${index}` with the Index you choose at install time, `windows` by default for the Windows pack. The query you see in **Detection Rules** already contains the Index name.
-{% endhint %}
-
-## Write a threshold
-
-A pipeline that ends in `where` is a threshold: only groups over the limit produce rows, and each row is one alert. This is the shipped Windows rule **Password spray from one source**:
-
-{% code title="Windows Detection Rule | password spray from one source" %}
+{% code title="Windows Data View | applications that crashed three times or more on one host" %}
 ```strikeql
-_index = "windows" AND (winlog.channel = "Security" AND winlog.event_id IN (4625, 4771))
-  AND NOT src_endpoint.ip IN ("-", "127.0.0.1", "::1")
-| stats dc(actor.user.name) AS accounts, count AS failures, values(actor.user.name) AS targeted_accounts by src_endpoint.ip
-| where accounts >= 10
+winlog.channel = "Application" AND metadata.product.name = "Application Error" AND winlog.event_id = 1000
+| stats count AS crashes, values(application.faulting_module) AS modules by device.hostname, application.name
+| where crashes >= 3
+| sort -crashes
 ```
 {% endcode %}
 
-Each alert row holds `src_endpoint.ip`, `accounts`, `failures` and `targeted_accounts`: one source address that failed against ten or more accounts in the lookback window.
+1. **Search query**: the filter picks the crash events, `stats` counts them for each host and application, and `where` keeps the groups at or over the limit.
+2. **Statistics** shows one row for each group that crossed the limit. In a Detection Rule, each of these rows becomes one alert.
+3. The line above the table says how many rows came back, and whether every data shard answered.
 
-The **Threshold** rule type is the form-based alternative. Its query must be a filter. You choose **Threshold field** and **Alert when count ≥**, and the rule raises one alert for each value of the field whose count reaches the threshold.
+The Windows pack rule **Service crash loop** has the same shape:
 
-## Correlate events in order
-
-`sequence` finds ordered chains of events that share key values. Each stage is a bracketed predicate, and `within` bounds the time from the first to the last stage.
-
-{% code title="Windows Data View | failed logon followed by a successful logon from the same source" %}
+{% code title="Windows Data View | the Service crash loop detection rule" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id IN (4625, 4624)
-| sequence by actor.user.name, src_endpoint.ip [winlog.event_id = "4625"] then [winlog.event_id = "4624"] within 10m
+_index = "windows" AND winlog.channel = "System" AND metadata.product.name = "Service Control Manager" AND winlog.event_id IN (7031, 7034)
+| stats count AS crashes by device.hostname, winlog.event_data.param1
+| where crashes >= 3
 ```
 {% endcode %}
 
-Each output row is one completed chain, with the `by` fields, `_time`, `duration` and `stages`. The **Sequence** rule type builds the same command from a form: you enter the `by` fields, the stages and the time limit. Its time limit must not exceed the lookback window.
+Keep rule pipelines aggregated. A rule run fails, and raises no alert, when its pipeline returns more than 1,000 rows or when a data shard does not answer.
 
-`transaction` groups related events into sessions instead. Each output row has the grouping fields, `_time`, `duration` and `eventcount`:
+## Find events in order
 
-{% code title="Windows Data View | bursts of five or more failed logons per account and source" %}
+<figure><picture><source srcset="../.gitbook/assets/strikeql-hunt-sequence-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-hunt-sequence.webp" alt="A sequence pipeline in Discover with one row for each completed chain of PowerShell events, with its host, start time, duration and number of stages"></picture><figcaption><p>sequence returns one row for each chain that completed in order.</p></figcaption></figure>
+
+{% code title="Windows Data View | a PowerShell engine start, a provider start and a script block on one host" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625 AND NOT actor.user.name = "*$"
-| transaction by actor.user.name, src_endpoint.ip maxpause=5m
-| where eventcount >= 5
+winlog.channel IN ("Windows PowerShell", "Microsoft-Windows-PowerShell/Operational") AND winlog.event_id IN (400, 600, 4104, 403)
+| sequence BY device.hostname [winlog.event_id = "400"] THEN [winlog.event_id = "600"] THEN [winlog.event_id = "4104"] UNTIL [winlog.event_id = "403"] WITHIN 10m
+```
+{% endcode %}
+
+1. **Search query**: `BY` names the key, each condition in square brackets is one stage, `UNTIL` cancels a chain in progress, and `WITHIN` limits the time from the first stage to the last.
+2. Each row is one complete chain, with the key, `_time` when it started, `duration` in seconds and the number of `stages`.
+
+`transaction` groups related events into sessions instead, without a set order. Each row has the key, `_time`, `duration` and `eventcount`:
+
+{% code title="Windows Data View | bursts of ten or more service changes on one host" %}
+```strikeql
+winlog.channel = "System" AND metadata.product.name = "Service Control Manager"
+| transaction BY device.hostname maxpause=1m
+| where eventcount >= 10
 | sort -eventcount
 ```
 {% endcode %}
 
-The shipped rule **Successful logon after repeated failures** expresses the same idea without ordering: it counts failures and successes per account and source with `stats` and keeps rows `where failures >= 5 AND successes >= 1`.
+In a stage condition, as after any `|`, text comparisons are exact: compare `winlog.event_id` with a quoted value, as in `winlog.event_id = "400"`. See [sequence](../reference/commands/sequence.md) and [transaction](../reference/commands/transaction.md).
 
-## Hunt in Discover
+## Turn a search into a rule
 
-Hunting queries look for rare or suspicious activity rather than a fixed threshold. These come from the shipped packs:
+<figure><picture><source srcset="../.gitbook/assets/strikeql-hunt-actions-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-hunt-actions.webp" alt="The Search actions menu open in Discover after a search, with Add to hunt, Save as new saved search and Create Detection Rule among its items"></picture><figcaption><p>Search actions keeps a search or starts a rule from it.</p></figcaption></figure>
 
-{% tabs %}
-{% tab title="Windows" %}
-{% code title="Windows Data View | processes seen on at most two hosts" %}
+Open **Search actions** after a search:
+
+1. **Add to hunt** adds the records of a search without a pipeline to a hunt, as evidence. A hunt keeps its queries and results; it does not run them on a schedule.
+2. **Save as new saved search** keeps the query and its Data View, to run again later.
+3. **Create Detection Rule** opens the rule editor with the query and the Data View of the search filled in.
+
+See [Run a hunt](/docs/atlas/security/hunts.md) and [Save and reuse searches](/docs/atlas/analytics/saved-searches.md).
+
+## Write the rule query
+
+<figure><picture><source srcset="../.gitbook/assets/strikeql-rule-query-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-rule-query.webp" alt="The Detection logic section of the Create detection rule sheet, with the rule type, a threshold pipeline in the StrikeQL query editor, the Test query button and the Data View the rule reads"></picture><figcaption><p>The rule editor checks the query with the same rules as Discover.</p></figcaption></figure>
+
+1. **Rule type**: how the query becomes alerts. **Query** takes a filter or a pipeline. The other types take a filter, and add their own fields under the query.
+2. **StrikeQL query**: the editor suggests fields and checks the query as you type, as in **Discover**.
+3. **Test query** runs the query over the lookback window, ending now, and says how many events match.
+4. **Scope**: the Data View or the Indexes the rule reads.
+
+| The query is | Each run raises |
+| --- | --- |
+| A filter | One alert for each matching event |
+| A pipeline | One alert for each row it returns, up to **Max alerts per run**. Every column of the row is kept with the alert. |
+
+The editor refuses a query that writes data, with **Detection rules are read-only and cannot execute a terminal StrikeQL effect.** A type other than **Query** refuses pipeline stages. The Windows pack rules start with `_index = "windows"`, the Index you picked when you installed the pack. See [Create a Detection Rule](/docs/atlas/security/detection-rules.md) for the schedule, alert and suppression settings.
+
+## Leave out known activity
+
+Exclusions keep alerts readable. Add them to the query with `NOT`, as the Windows pack rules do:
+
+{% code title="Windows Data View | BITS transfers from addresses outside known update sites" %}
 ```strikeql
-((winlog.channel = "Security" AND winlog.event_id = 4688)
-  OR (winlog.channel = "Microsoft-Windows-Sysmon/Operational" AND winlog.event_id = 1))
-| stats count AS executions, dc(device.hostname) AS hosts, values(device.hostname) AS host_list, latest(winlog.time_created) AS last_seen by process.file.path
-| where hosts <= 2
-| sort executions
-| head 50
+winlog.channel = "Microsoft-Windows-Bits-Client/Operational" AND winlog.event_id = 59
+  AND NOT winlog.event_data.url IN ("*.microsoft.com*", "*.windowsupdate.com*", "*.windows.com*")
 ```
 {% endcode %}
-{% endtab %}
-{% tab title="Linux auditd" %}
-{% code title="Linux auditd Data View | reverse shell command lines" %}
-```strikeql
-audit.type = "EXECVE" AND process.cmd_line IN ("*/dev/tcp/*", "*/dev/udp/*", "*mkfifo /tmp/*")
-| stats count AS commands, values(process.cmd_line) AS command_lines by device.hostname, actor.user.name
-```
-{% endcode %}
-{% endtab %}
-{% tab title="Cisco ASA" %}
-{% code title="Cisco ASA firewall Data View | sources with 100 or more denied connections" %}
-```strikeql
-log_type = "traffic" AND disposition IN ("denied", "dropped")
-| stats count AS denies, dc(dst_endpoint.ip) AS destinations, dc(dst_endpoint.port) AS ports by src_endpoint.ip
-| where denies >= 100
-| sort -denies
-```
-{% endcode %}
-{% endtab %}
-{% tab title="BIND DNS" %}
-{% code title="BIND DNS Data View | clients with many NXDOMAIN answers" %}
-```strikeql
-dns.event = "query_failed" AND dns.rcode = "NXDOMAIN"
-| stats count AS nxdomains, dc(dns.question.name) AS names, values(dns.question.domain) AS sample_domains by src_endpoint.ip
-| where names >= 30
-```
-{% endcode %}
-{% endtab %}
-{% endtabs %}
 
-To keep evidence, open **Search actions** in **Discover** and select **Pin to hunt** for a filter search, or **Save search** and link the saved search to a hunt in **Hunts**. A hunt records its queries and results; it does not schedule them. When a query proves useful, turn it into a Detection Rule: **Create alert rule** in **Search actions** works for filter searches, and **Create rule** in **Detection Rules** accepts pipelines.
+* Exclude by exact value: `NOT metadata.product.name = "EventLog"`.
+* Exclude a list: `NOT winlog.event_data.param1 IN ("Windows Update", "Background Intelligent Transfer Service")`.
+* Exclude a pattern: `NOT winlog.event_data.url IN ("*.example.com*")`. Remember that `*` and `?` in a quoted value are always wildcards.
+* Raise the threshold, or add a field to `by`, when a pipeline rule raises too many alerts.
 
-## Test before you enable
+A rule can also hold exceptions that you add from its alerts, without changing the query. See [Tune Detection Rules](/docs/atlas/security/detection-rule-tuning.md).
 
-1. In **Detection Rules**, select **Create rule**.
-2. Enter the query in **StrikeQL query**. The editor checks the query as you type and marks errors.
-3. Set **Lookback window (seconds)** and select **Test query**. The editor runs the query over the lookback window ending now and reports how many results match.
-4. Select **Create rule**. Enable the rule when the results look right.
+## If something goes wrong
 
-## Tune false positives
-
-* **Exclude known activity in the query.** Add `NOT` clauses for computer accounts (`NOT actor.user.name = "*$"`), local sources (`NOT src_endpoint.ip IN ("-", "127.0.0.1", "::1")`) and expected tools, as the shipped rules do.
-* **Add an exception.** On a rule, **Detection exceptions** > **Add exception** offers the scopes **Host**, **Entity (user or IP)**, **Field equals value** and **StrikeQL predicate**, with a **Reason**, an **Expires** date at most 365 days ahead and an **Accountable owner**. A rule holds at most 64 active exceptions. For a filter rule, the rule runs `(<query>) AND NOT (<predicate>)`. For a pipeline rule, exceptions compare against the output columns, and **StrikeQL predicate** exceptions are refused.
-* **Raise the threshold or narrow the group.** Change `where accounts >= 10` or add a `by` field.
-* **Throttle repeats.** Turn on **Grace period (throttle)** and set **Grace period (seconds)**. The same alert is not raised again until the window elapses. Without it, the lookback window is the grace period.
+| You see | Why | What to do |
+| --- | --- | --- |
+| **Detection rules are read-only and cannot execute a terminal StrikeQL effect.** | The query ends with `collect` or `outputlookup` | Remove the write command |
+| **Threshold rules require a filter without pipeline stages.** | Only a **Query** rule takes a pipeline | Remove the stages, or pick **Query** |
+| A rule raises no alert, and its runs fail | The pipeline returns more than 1,000 rows, or a data shard did not answer | Aggregate the pipeline so it returns fewer rows. Check the Indexers. |
+| **The pipeline returned no output rows** in **Discover** | Nothing crossed the threshold in the time range | Lower the limit to check the query, or pick a longer time range |
 
 ## Next steps
 
 * [Hunt for Forecast indicators in Atlas](hunt-forecast-indicators.md)
-* [sequence](../reference/commands/sequence.md)
-* [transaction](../reference/commands/transaction.md)
+* [Build tables and charts with pipelines](pipelines-in-practice.md)
+* [Create a Detection Rule](/docs/atlas/security/detection-rules.md)
 * [Fix query errors and refusals](errors-and-limits.md)

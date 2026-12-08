@@ -1,35 +1,35 @@
 ---
-description: "Find the reference page for any StrikeQL syntax element, command, function, field, type, limit or error code."
+description: "Find the StrikeQL reference pages for syntax, commands, functions, fields, types, limits and error codes."
 tags: [StrikeQL, Reference]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # StrikeQL reference
 
-This reference describes StrikeQL as the Indexer compiler implements it. The compiler publishes the same inventory to the Console as the language catalog (contract `strikeql.catalog.v6`), which drives highlighting, completion and signature help in every StrikeQL editor.
+This reference describes StrikeQL exactly as the Indexers run it. Every StrikeQL editor in the Console uses the same language rules for its colors, suggestions and checks.
 
 ## Sections
 
-| Section | Contents |
+| Section | What it covers |
 | --- | --- |
-| [Syntax](syntax/README.md) | Free text, `field:value`, operators, boolean logic, quoting, time ranges, sources, pipelines, expressions, comments and macros. |
-| [Commands](commands/README.md) | Every pipeline command with its arguments, defaults, output and limits. |
-| [Functions](functions/README.md) | Every scalar function for `eval` and `where`, and every aggregate function for `stats`, `timechart` and `chart`. |
-| [Fields](fields.md) | Metadata fields such as `@timestamp`, `_index` and `_message`, document fields, dotted paths and quoted names. |
-| [Data types](data-types.md) | The type system, literals, null handling and time units. |
-| [Limits](limits.md) | Query size, tokens, stages, rows, columns, working set and other ceilings. |
-| [Error codes](error-codes.md) | Every `SQL` diagnostic code with its meaning and fix. |
+| [Syntax](syntax/README.md) | Search terms, operators, logic, quoting, time ranges, sources, pipelines, expressions, comments and macros |
+| [Commands](commands/README.md) | Every pipeline command, with its arguments, defaults and output |
+| [Functions](functions/README.md) | Every function for `eval` and `where`, and every aggregate for `stats`, `timechart` and `chart` |
+| [Fields](fields.md) | Record fields such as `@timestamp` and `_index`, document fields, field paths and quoted names |
+| [Data types](data-types.md) | Types, values, missing values and time units |
+| [Limits](limits.md) | Size, depth, row and time limits, and the Indexer Policy settings that change them |
+| [Error codes](error-codes.md) | Every code that **Copy error details** can show, with its meaning and fix |
 
-## Conventions
+## How to read the reference
 
-* Keywords such as `AND`, `BY` and `AS` are case-insensitive. This reference writes them in upper case in prose and in the case the shipped packs use in examples.
-* In syntax blocks, `<name>` marks a value you supply and `[ ]` around a clause marks it optional when the block says so. Brackets that are part of the language, such as `field:[0 TO 100]` and `join [ ... ]`, are called out on each page.
-* Each example names the Data View it runs against in its title, for example **Windows** for the `windows` Index that the Windows pack creates.
+* Keywords such as `AND`, `BY` and `AS` ignore letter case. The pages write them in capitals.
+* In a syntax block, `<name>` is a value you fill in, and `[ ]` around a part means you can leave it out. Square brackets that belong to the language, such as `join [ ... ]`, are explained on each page.
+* The title of each example names the Data View it runs on, such as **Windows**. Examples titled **Any Data View** make their own rows with `makeresults` or read a lookup table, so they run anywhere.
 
-## Related
+## Next steps
 
-* [StrikeQL overview](../README.md)
-* [Search syntax](syntax/search.md)
+* [StrikeQL](../README.md)
+* [Search](syntax/search.md)
 * [Commands](commands/README.md)
 * [Functions](functions/README.md)

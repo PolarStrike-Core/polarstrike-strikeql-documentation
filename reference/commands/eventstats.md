@@ -1,17 +1,17 @@
 ---
-description: "Add group aggregates to every row with eventstats, keeping all rows and their order."
-tags: [StrikeQL, Commands, Aggregation]
+description: "Add group totals and averages to every row with the StrikeQL eventstats command, without removing rows."
+tags: [StrikeQL, Commands, eventstats]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # eventstats
 
-`eventstats` computes aggregates per group like `stats`, then writes each group's results onto every row of that group. No rows are removed and the row order is kept. Use it to compare each row with its group, such as a share of a total.
+`eventstats` computes aggregates for each group like `stats`, then writes the results of each group onto every row of that group. It removes no rows and keeps their order. Use it to compare each row with its group, for example as a share of a total.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the eventstats command" %}
 ```strikeql
 | eventstats <aggregate> [AS <name>] [, ...] [BY <field> [, <field> ...]]
 ```
@@ -19,38 +19,38 @@ updatedAt: "2026-11-20"
 
 ## Arguments
 
-| Argument | Required | Description |
+| Argument | Required | What it does |
 | --- | --- | --- |
-| `<aggregate>` | Yes | Any [aggregate function](../functions/aggregate.md). Compound `defagg` aggregates are not supported here. |
-| `AS <name>` | No | Output column name; defaults to the call text |
-| `BY <fields>` | No | Grouping fields; without `BY`, one group holds every row |
+| `<aggregate>` | Yes | Any [aggregate function](../functions/aggregate.md). Aggregates you define with `defagg` do not work here. |
+| `AS <name>` | No | The name of the result column. Without it, the column is named after the call. |
+| `BY <fields>` | No | The fields to group by. Without `BY`, all rows form one group. |
 
 ## Output
 
-The input rows, each with one added column per aggregate. An existing column with the same name is overwritten.
+The same rows, each with one more column for each aggregate. A column that already has that name is replaced.
 
 ## Examples
 
-{% code title="Alerts Data View | share of alerts per Detection Rule (from Atlas Essentials)" %}
+{% code title="Windows Data View | the share of each channel in all events" %}
 ```strikeql
-data_stream = "polarstrike.detection.alerts"
-| stats count AS alerts by rule.name
-| eventstats sum(alerts) AS all_alerts
-| eval share_pct = round(100 * alerts / all_alerts, 1)
-| sort -alerts
+*
+| stats count AS events by winlog.channel
+| eventstats sum(events) AS all_events
+| eval share_percent = round(100 * events / all_events, 1)
+| sort -events
 ```
 {% endcode %}
 
-{% code title="Linux SSH authentication Data View | failures per source compared with the host average" %}
+{% code title="Metrics Data View | CPU readings well above the Node's own average" %}
 ```strikeql
-ssh.event = "failed"
-| stats count AS failures by device.hostname, src_endpoint.ip
-| eventstats avg(failures) AS host_avg by device.hostname
-| where failures > host_avg * 5
+data_stream = "polarstrike.node.metrics"
+| eventstats avg(host.cpu_percent) AS node_avg by instance
+| where host.cpu_percent > node_avg * 2
+| fields @timestamp, instance, host.cpu_percent, node_avg
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [stats](stats.md)
 * [streamstats](streamstats.md)

@@ -1,48 +1,57 @@
 ---
-description: "Check that you have the product access, Index, Data View and permissions you need before you write StrikeQL."
+description: "Check that you have an Index with data, a Data View and the permissions you need before you write StrikeQL."
 tags: [StrikeQL, Prerequisites]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # Before you begin
 
-StrikeQL runs on Indexers. You write it in a product Console, the Control Plane validates it, and the Indexers that hold your Indexes execute it. Confirm each item below before you start.
+StrikeQL reads the records that Indexers keep. You write a query in a Console, the Control Plane checks it, and the Indexers that hold your Indexes run it. Check each item below before you start.
 
 ## What you need
 
-| Requirement | Why | Where it is documented |
+| You need | Why | Read |
 | --- | --- | --- |
-| Access to Atlas | Atlas **Discover**, dashboards, saved searches and Detection Rules are the main places you write StrikeQL. | [Atlas documentation](/docs/atlas) |
-| An Indexer | Indexers store Indexes and execute every query. Without a connected Indexer, a query has nothing to read. | [Platform documentation](/docs/platform) |
-| An Index that receives data | A query reads records from Indexes. Installing a pack creates its Index; for example the Windows pack writes to the `windows` Index and the Linux auditd pack writes to the `auditd` Index. Atlas also ships the `main`, `internal`, `metrics`, `audit` and `alerts` Indexes. | [Atlas documentation](/docs/atlas) |
-| A Data View | A Data View names one or more Index patterns and the time field. **Discover** scopes a query to the selected Data View. The Windows pack ships the **Windows** Data View; Atlas ships **Main**, **Internal Telemetry**, **Metrics**, **Audit**, **Alerts** and **Everything**. | [Sources](reference/syntax/sources.md), [Atlas documentation](/docs/atlas) |
-| The `discover:read` permission | Required to run searches in **Discover** and to export search results. | [Platform documentation](/docs/platform) |
-| Product permissions for stored queries | `discover:read` also opens **Saved Searches** and **Query History**. `dashboards:read` and `dashboards:manage` cover **Dashboards** panels, `reports:read` covers **Reports**, `detection_rules:read`, `detection_rules:manage` and `detection_rules:test` cover **Detection Rules**, and `data_views:read` and `data_views:manage` cover **Data Views**. | [Platform documentation](/docs/platform) |
+| Access to Atlas | **Discover**, dashboards, saved searches and Detection Rules are where you write most StrikeQL | [Discover](/docs/atlas/analytics/discover.md) |
+| A connected Indexer | Indexers keep the Indexes and run every query. Without one, a query has nothing to read. | [Indexers](/docs/atlas/data-management/indexers.md) |
+| An Index that receives data | A query reads the records of Indexes. A pack creates its own Index: the Windows pack writes to `windows`. Atlas also has `main`, `internal`, `metrics`, `audit`, `alerts` and `security`. | [Indexes](/docs/atlas/data-management/indexes.md) |
+| A Data View | A Data View names the Indexes a search reads. **Discover** searches the Data View you pick. The Windows pack brings the **Windows** Data View, and Atlas brings **Main**, **Internal Telemetry**, **Metrics**, **Audit**, **Alerts**, **Security** and **Everything**. | [Data Views](/docs/atlas/data-management/data-views.md) |
+| The `discover:read` permission | It lets you search in **Discover**, export results and read **Query History** | [Permissions](/docs/atlas/reference/permissions.md) |
+
+## Who can do what
+
+| You want to | Permission |
+| --- | --- |
+| Search in **Discover**, explain a search, export results, read query history | `discover:read` |
+| Run a query that ends in `collect` or `outputlookup` | `indexes:manage` |
+| Read, and create or change, saved searches | `logs:read`, `logs:saved_searches:manage` |
+| Read, and create or change, dashboards | `dashboards:read`, `dashboards:manage` |
+| Read, and create or change, Detection Rules | `detection_rules:read`, `detection_rules:manage` |
+| Try a Detection Rule query before you save it | `detection_rules:test` |
 
 {% hint style="info" %}
-Field names depend on the pack that parsed the data. The examples in this space use the fields the shipped packs produce, such as `winlog.event_id` and `actor.user.name` from the Windows pack and `audit.type` from the Linux auditd pack. Open the Index in **Discover** to see the fields your data contains.
+Field names come from the pack that parsed the data. The examples in this space use the fields of the Windows pack, such as `winlog.channel` and `winlog.event_id`, and the fields of the PolarStrike components in the Atlas Data Views, such as `host.cpu_percent`. **Available fields** in **Discover** lists the fields your data has.
 {% endhint %}
 
 ## Check your access
 
-1. Open Atlas and select **Discover**.
-2. Select a Data View that contains data, for example **Windows**.
-3. Run the query below. A result table with a `count` column confirms that you can search the Index.
+1. Open Atlas and go to **Discover**.
+2. In **Data view**, pick a Data View with data, such as **Windows**.
+3. Type the query below in the search bar and select **Search**.
 
-{% code title="Windows Data View | confirm search access" %}
+{% code title="Windows Data View | check that you can search" %}
 ```strikeql
-winlog.channel = "Security" | stats count
+*
+| stats count by winlog.channel
 ```
 {% endcode %}
 
-{% hint style="success" %}
-A non-zero `count` means the Indexer holds Security events for the time range you selected. A zero `count` means the time range or the Data View contains no Security events.
-{% endhint %}
+A table with one row for each channel means you can search the Index. If you see **No events match this search**, widen the time range or pick another Data View.
 
-## Related
+## Next steps
 
-* [Run your first query](guides/getting-started.md)
-* [Search syntax](reference/syntax/search.md)
+* [Quickstart](guides/getting-started.md)
+* [Search](reference/syntax/search.md)
 * [Fields](reference/fields.md)
 * [StrikeQL across products](products.md)

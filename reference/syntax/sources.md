@@ -2,86 +2,94 @@
 description: "Choose which Indexes a StrikeQL query reads, with Data Views, the from and search source head, and _index filters."
 tags: [StrikeQL, Syntax, Data View, Index]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # Sources
 
-A query reads records from Indexes. An **Index** is a named store on the Indexers, such as `windows` or `main`. A **Data View** is a saved selection of Index patterns plus a time field; the product sends the Indexes of the selected Data View with the query. Three mechanisms narrow the source.
+A query reads records from Indexes. An **Index** is a named store on the Indexers, such as `windows` or `metrics`. A **Data View** is a saved selection of Indexes; the product sends the Indexes of the selected Data View with the query. Three things decide what a query reads.
 
-| Mechanism | Example | Effect |
+| What | Example | Effect |
 | --- | --- | --- |
-| Data View | **Windows** selected in **Discover** | The request scope: the Indexes the query may read |
-| `from` or `search` source head | `from index=windows` | Narrows the request scope to the named Indexes |
-| `_index` filter | `_index = "windows"` | A filter on the metadata field `_index`, evaluated per record |
+| Data View | **Windows** selected in **Discover** | The Indexes the query may read |
+| `from` or `search` at the start of the filter | `from index=windows` | Narrows the query to the named Indexes |
+| `_index` in the filter | `_index = "windows"` | Keeps the records of one Index, record by record |
 
-## Data Views shipped with Atlas and packs
+## Data Views that Atlas ships
 
-| Data View | Index patterns | Time field | Shipped by |
-| --- | --- | --- | --- |
-| **Main** | `main` | `@timestamp` | Atlas Essentials |
-| **Internal Telemetry** | `internal` | `@timestamp` | Atlas Essentials |
-| **Metrics** | `metrics` | `@timestamp` | Atlas Essentials |
-| **Audit** | `audit` | `@timestamp` | Atlas Essentials |
-| **Alerts** | `alerts` | `@timestamp` | Atlas Essentials |
-| **Everything** | `*` | `@timestamp` | Atlas Essentials |
-| **Windows** | `windows` | `@timestamp` | Windows pack |
-| **Linux auditd** | `auditd` | `@timestamp` | Linux auditd pack |
-| **Linux SSH authentication** | `linux_auth` | `@timestamp` | Linux SSH authentication pack |
-| **Linux sudo** | `linux_sudo` | `@timestamp` | Linux sudo pack |
-| **Cisco ASA firewall** | `cisco_asa` | `@timestamp` | Cisco ASA firewall pack |
+| Data View | Indexes | What it holds |
+| --- | --- | --- |
+| **Main** | `main` | Records that a collector sends without a pack Index |
+| **Internal Telemetry** | `internal` | Logs and query activity of the PolarStrike components |
+| **Metrics** | `metrics` | Health samples from Nodes and Indexers |
+| **Audit** | `audit` | The audit trail of actions in the Consoles |
+| **Alerts** | `alerts` | Alerts that Detection Rules raised |
+| **Security** | `security` | Security Events |
+| **Everything** | `*` | Every Index you are allowed to read |
 
-The pack Index names in this table are the defaults of each pack's **Destination index** parameter. An installation can choose another name.
+Each pack adds its own Data View for its Index. The Windows pack adds **Windows** for the `windows` Index, for example. An installation can give a pack Index another name, so check the Data View list in **Discover**.
 
 ## The from and search source head
 
-`from` names the Indexes of the query at the start of stage 0. `search` is an alias.
+`from` names the Indexes of the query at the start of the filter. `search` means the same.
 
-{% code title="Syntax" %}
+{% code title="Syntax | the from and search source head" %}
 ```strikeql
 from index=<name> [index=<name> ...] [view=<name> ...] [earliest=<time>] [latest=<time>] [<filter>]
 ```
 {% endcode %}
 
-* Separate selectors with spaces or commas. After a comma, only another `index=` or `view=` selector may follow (error `SQL1012`).
-* Quote a name in single or double quotes if you prefer; the quotes are removed.
-* Each selector may appear once (error `SQL2003`).
-* An `index=` name must be a concrete Index name, not a pattern (error `SQL2006`).
-* Every `index=` name must be inside the request scope that the Data View or the product sent. A name outside it is error `SQL4006`; the Indexer never drops it silently.
-* `view=` names a Data View. The Control Plane resolves it to Indexes before the Indexers run the query. A `view=` selector that reaches an Indexer unresolved is error `SQL2010`.
-* `from` is legal only as the first stage of a query or subsearch. Anywhere else it is error `SQL1017`.
+* Separate the parts with spaces or commas. After a comma, only another `index=` or `view=` may follow.
+* You may put a name in single or double quotes; the quotes are removed.
+* Each part may appear once.
+* An `index=` name must be the exact name of an Index, not a pattern.
+* Every `index=` name must be inside the Data View that the product sent. A name outside it is refused; it is never dropped quietly.
+* `view=` names a Data View, and the Control Plane turns it into Indexes before the query runs. In **Discover**, select the Data View instead of writing `view=`.
+* `from` works only at the start of a query or of a subsearch.
 
-{% code title="Everything Data View | read only the Windows and auditd Indexes" %}
+{% code title="Everything Data View | read only the windows and metrics Indexes" %}
 ```strikeql
-from index=windows, index=auditd earliest=now-4h * | stats count by _index
+from index=windows, index=metrics earliest=now-4h *
+| stats count by _index
 ```
 {% endcode %}
 
-{% code title="Everything Data View | source head inside a subsearch" %}
+{% code title="Everything Data View | a source head inside a subsearch" %}
 ```strikeql
-from index=linux_auth ssh.event = "failed"
-| stats count AS failures by src_endpoint.ip
-| append [ from index=windows winlog.channel = "Security" AND winlog.event_id = 4625 | stats count AS failures by src_endpoint.ip ]
-| stats sum(failures) AS failures by src_endpoint.ip
-| sort -failures
+from index=windows *
+| stats count AS records by _index
+| append [
+    from index=metrics *
+    | stats count AS records by _index
+  ]
 ```
 {% endcode %}
 
 ## The _index field
 
-Later in a query, `_index` is an ordinary metadata field. Use it to split or filter results by Index.
+After the source is chosen, `_index` is an ordinary field. Use it to split or filter results by Index.
 
 {% code title="Everything Data View | records per Index and severity" %}
 ```strikeql
-* | stats count by _index, _severity | sort -count
+*
+| stats count by _index, _severity
+| sort -count
 ```
 {% endcode %}
 
 {% hint style="info" %}
-`index=windows` written later in stage 0, without a leading `from`, is a field comparison on a document field named `index`, not a source selector. Use `_index = "windows"` to filter on the Index.
+`index=windows` written later in the filter, without `from` in front of it, compares a document field named `index`. It does not choose a source. Use `_index = "windows"` to filter on the Index.
 {% endhint %}
 
-## Related
+## If something goes wrong
+
+| You see | Why | What to do |
+| --- | --- | --- |
+| A message that the Index is outside the request scope | `from index=` names an Index that the selected Data View does not include, or that your role cannot read | Select a Data View that includes it, such as **Everything**, or ask for access |
+| Data View source selection requires Control Plane resolution | `from view=` reached the Indexers without being turned into Indexes | Select the Data View in the product instead of writing `view=` |
+| A message that the source head is not allowed here | `from` stands after the first `\|` | Move `from` to the start of the query or of the subsearch |
+
+## Next steps
 
 * [Fields](../fields.md)
 * [Time ranges](time-ranges.md)

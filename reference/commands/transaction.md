@@ -1,68 +1,70 @@
 ---
-description: "Group time-adjacent events that share key fields into sessions with transaction, bounded by pause, span and boundary predicates."
-tags: [StrikeQL, Commands, Correlation]
+description: "Group related events into sessions with the StrikeQL transaction command."
+tags: [StrikeQL, Commands, transaction]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # transaction
 
-`transaction` orders the rows by their primary time and groups events that share the `BY` key into sessions. A session grows while the next event arrives within `maxpause` of the previous one and within `maxspan` of the first one.
+`transaction` puts the rows in time order and groups the events that share the `BY` key into sessions. A session grows while the next event comes within `maxpause` of the one before, and within `maxspan` of the first one.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the transaction command" %}
 ```strikeql
-| transaction BY <field> [, <field> ...] [maxspan=<span>] [maxpause=<span>] [startswith=[<predicate>]] [endswith=[<predicate>]]
+| transaction BY <field> [, <field> ...] [maxspan=<span>] [maxpause=<span>] [startswith=[<condition>]] [endswith=[<condition>]]
 ```
 {% endcode %}
 
 ## Arguments
 
-| Argument | Required | Default | Description |
+| Argument | Required | Default | What it does |
 | --- | --- | --- | --- |
-| `BY <fields>` | Yes, first | | Key fields. `BY` must come before every other operand (`SQL1012`). |
-| `maxspan=` | No | `0` (unbounded) | Longest session from first to last event, as a span such as `30m` |
-| `maxpause=` | No | `0` (unbounded) | Longest gap between consecutive events |
-| `startswith=[...]` | No | | An expression in brackets. Only a matching event opens a session; earlier events for the key are ignored. |
-| `endswith=[...]` | No | | An expression in brackets. A matching event closes its session, inclusively. |
+| `BY <fields>` | Yes, first | | The key fields. `BY` must come before every other option. |
+| `maxspan=` | No | `0`, no limit | The longest a session can last from first to last event, such as `30m` |
+| `maxpause=` | No | `0`, no limit | The longest gap between two events in a row |
+| `startswith=[...]` | No | | A condition in square brackets. Only an event that matches it opens a session. Events of the key before it are left out. |
+| `endswith=[...]` | No | | A condition in square brackets. An event that matches it closes its session, and is part of it. |
 
-Each option may appear once. Spans use `ns`, `us`, `ms`, `s`, `m`, `h`, `d` or `w`, or a bare number of seconds.
+Each option can appear once. Spans use `ns`, `us`, `ms`, `s`, `m`, `h`, `d` or `w`, or a number of seconds.
 
 ## Output
 
-One row per session, in session start order, with only these columns:
+One row for each session, in the order the sessions started, with only these columns:
 
 | Column | Value |
 | --- | --- |
-| `BY` fields | The session key |
-| `_time` | Start of the session (RFC 3339 UTC) |
-| `duration` | Seconds from the first to the last event |
-| `eventcount` | Number of events in the session |
+| The `BY` fields | The key of the session |
+| `_time` | When the session started, in UTC |
+| `duration` | Seconds from the first event to the last |
+| `eventcount` | How many events the session has |
 
-Every input row needs a valid primary time. Execution profile: distributed when reducible.
+Every row needs a valid time.
 
 ## Examples
 
-{% code title="Linux SSH authentication Data View | SSH sessions per user and source with a 30-minute idle limit" %}
+{% code title="Windows Data View | PowerShell engine sessions per host, from start to stop" %}
 ```strikeql
-ssh.event IN ("accepted", "session_opened", "session_closed")
-| transaction BY actor.user.name, src_endpoint.ip maxpause=30m
-| where duration > 3600
+winlog.channel = "Windows PowerShell" AND winlog.event_id IN (400, 403)
+| transaction BY device.hostname maxspan=8h startswith=[winlog.event_id = "400"] endswith=[winlog.event_id = "403"]
+| eval session_length = tostring(duration, "duration")
 | sort -duration
+| fields _time, device.hostname, eventcount, session_length
 ```
 {% endcode %}
 
-{% code title="Windows Data View | from a failed logon burst to a success for one account" %}
+{% code title="Windows Data View | bursts of service changes with less than a minute between them" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id IN (4624, 4625)
-| transaction BY actor.user.name maxspan=10m startswith=[winlog.event_id = "4625"] endswith=[winlog.event_id = "4624"]
+winlog.channel = "System" AND winlog.event_id IN (7036, 7040)
+| transaction BY device.hostname maxpause=1m
 | where eventcount >= 10
+| sort -eventcount
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [sequence](sequence.md)
 * [streamstats](streamstats.md)
-* [Detections and hunting](../../guides/detections-and-hunting.md)
+* [Write Detection Rule and hunting queries](../../guides/detections-and-hunting.md)

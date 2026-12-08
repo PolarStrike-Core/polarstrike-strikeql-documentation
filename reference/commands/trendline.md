@@ -1,17 +1,17 @@
 ---
-description: "Smooth a series with simple, exponential or weighted moving averages using trendline."
-tags: [StrikeQL, Commands, Analytics]
+description: "Add simple, weighted or exponential moving averages to a result with the StrikeQL trendline command."
+tags: [StrikeQL, Commands, trendline]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # trendline
 
-`trendline` computes a moving average of a numeric field over the current row order and writes it to a new column.
+`trendline` computes a moving average of a number field in the current row order, and writes it to a new column.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the trendline command" %}
 ```strikeql
 | trendline <sma|ema|wma><window>(<field>) [AS <output>]
 ```
@@ -19,42 +19,42 @@ updatedAt: "2026-11-20"
 
 ## Arguments
 
-| Argument | Required | Default | Description |
+| Argument | Required | Default | What it does |
 | --- | --- | --- | --- |
 | `sma`, `ema`, `wma` | Yes | | Simple, exponential or weighted moving average |
-| `<window>` | Yes | | Window size in rows, at least 1, written directly after the type: `sma5` |
-| `<field>` | Yes | | Exactly one numeric field |
-| `AS <output>` | No | `<type><window>_<field>`, for example `sma5_failures` | Output column |
+| `<window>` | Yes | | How many rows to average, at least 1, written right after the type: `sma5` |
+| `<field>` | Yes | | One number field |
+| `AS <output>` | No | `<type><window>_<field>`, such as `sma5_events` | The column to write |
 
-## Behavior
+## How it works
 
 | Type | Calculation |
 | --- | --- |
-| `sma` | Mean of the last `window` values; null until the window is full |
-| `wma` | Weighted mean with weights 1 to `window`, newest heaviest; null until the window is full |
-| `ema` | Exponential average with smoothing factor 2 / (`window` + 1), seeded on the first numeric value |
+| `sma` | The average of the last `window` values. Empty until there are `window` values. |
+| `wma` | An average where the newest value counts most, with weights from 1 to `window`. Empty until there are `window` values. |
+| `ema` | An average where older values count less and less, by a factor of 2 / (`window` + 1). It starts from the first number. |
 
-Order requirement: input order. Execution profile: global coordinator stage.
+Sort the rows first.
 
 ## Examples
 
-{% code title="Windows Data View | six-hour moving average of failed logons" %}
+{% code title="Windows Data View | a six-hour moving average of System events" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625
-| timechart span=1h count AS failures
-| trendline sma6(failures) AS failures_trend
+winlog.channel = "System"
+| timechart span=1h count AS events
+| trendline sma6(events) AS events_trend
 ```
 {% endcode %}
 
-{% code title="Cisco ASA firewall Data View | smoothed outbound bytes" %}
+{% code title="Metrics Data View | smoothed CPU use of the Nodes" %}
 ```strikeql
-asa.message_id IN (302014, 302016)
-| timechart span=15m sum(traffic.bytes) AS bytes
-| trendline ema4(bytes)
+data_stream = "polarstrike.node.metrics"
+| timechart span=15m avg(host.cpu_percent) AS cpu
+| trendline ema4(cpu)
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [delta and autoregress](delta-and-autoregress.md)
 * [streamstats](streamstats.md)

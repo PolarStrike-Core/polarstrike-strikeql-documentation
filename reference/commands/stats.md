@@ -1,17 +1,17 @@
 ---
-description: "Aggregate rows into groups with stats, choose output names, and know how grouping keys and compound aggregates behave."
-tags: [StrikeQL, Commands, Aggregation]
+description: "Sum up rows into groups with the StrikeQL stats command: counts, totals, percentiles and lists per group."
+tags: [StrikeQL, Commands, stats]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # stats
 
-`stats` collapses the rows into one row per group and computes aggregates for each group. Without `BY` it returns one row for all input rows.
+`stats` turns the rows into one row for each group, and computes aggregates for each group. Without `BY` it returns one row for all the rows.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the stats command" %}
 ```strikeql
 | stats <aggregate> [AS <name>] [, <aggregate> [AS <name>] ...] [BY <field> [, <field> ...]]
 ```
@@ -19,52 +19,51 @@ updatedAt: "2026-11-20"
 
 ## Arguments
 
-| Argument | Required | Description |
+| Argument | Required | What it does |
 | --- | --- | --- |
-| `<aggregate>` | Yes, one or more | An aggregate function call such as `count`, `dc(src_endpoint.ip)` or `perc95(traffic.bytes)`, or a `defagg` compound aggregate. See [Aggregate functions](../functions/aggregate.md). |
-| `AS <name>` | No | Output column name. Without it, the column is named after the call text, for example `dc(src_endpoint.ip)`. |
-| `BY <fields>` | No | Grouping fields, separated by commas or spaces |
+| `<aggregate>` | Yes, one or more | An aggregate such as `count`, `dc(device.hostname)` or `perc95(host.cpu_percent)`, or one you defined with `defagg`. See [Aggregate functions](../functions/aggregate.md). |
+| `AS <name>` | No | The name of the result column. Without it, the column is named after the call, such as `dc(device.hostname)`. |
+| `BY <fields>` | No | The fields to group by, separated by commas or spaces |
 
 ## Output
 
-One row per distinct combination of `BY` values, with the `BY` columns first and then one column per aggregate. Group keys keep their native type: the string `"4624"`, the integer `4624`, `true` and null are four different groups. Rows that lack a `BY` field form a group whose key is null. Group order is not significant; add `sort` for a defined order.
+One row for each different set of `BY` values, with the `BY` columns first and then one column for each aggregate. Group values keep their type: the text `"7040"`, the number `7040`, `true` and null make four different groups. Rows without a `BY` field make one group whose value is null. The groups come in no set order, so add `sort` when order matters.
 
 ## Rules
 
-* An aggregate argument must be a plain field. A nested expression such as `sum(round(traffic.bytes))` is an error; compute it first with `eval`.
-* A scalar function in aggregate position is error `SQL3008`. An unknown aggregate is error `SQL1002`.
-* `BY` must come after every aggregate (error `SQL1012`).
-* `defagg` compound aggregates are supported only in `stats`.
-* Execution profile: distributed when reducible. Exact and mergeable aggregates (`count`, `sum`, `min`, `max`, `avg`, `dc`, `estdc`, `estperc`, variance) merge across Indexers.
+* An aggregate takes a field, not a calculation. `sum(round(host.cpu_percent))` is refused. Compute the value with `eval` first.
+* A scalar function in place of an aggregate is refused, and so is an unknown aggregate.
+* `BY` comes after all the aggregates.
+* Aggregates you define with `defagg` work only in `stats`.
+* Each Indexer computes its part of `count`, `sum`, `min`, `max`, `avg`, `dc`, `estdc`, `estperc` and the variances, and the parts are combined. That keeps large searches fast.
 
 ## Examples
 
-{% code title="Windows Data View | brute force per account (from the shipped Detection Rule)" %}
+{% code title="Windows Data View | events per channel, with hosts and event IDs" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id IN (4625, 4771)
-| stats count AS failures, dc(src_endpoint.ip) AS sources, values(src_endpoint.ip) AS source_addresses, values(device.hostname) AS reporting_hosts by actor.user.name
-| where failures >= 10
+*
+| stats count AS events, dc(device.hostname) AS host_count, dc(winlog.event_id) AS event_ids by winlog.channel
+| sort -events
 ```
 {% endcode %}
 
-{% code title="Cisco ASA firewall Data View | bytes per destination port" %}
+{% code title="Windows Data View | services that changed start type, with the programs that changed them" %}
 ```strikeql
-asa.message_id IN (302014, 302016)
-| stats count AS connections, sum(traffic.bytes) AS bytes, perc95(traffic.bytes) AS p95_bytes by dst_endpoint.port
-| sort -bytes
-| head 20
+winlog.channel = "System" AND winlog.event_id = 7040
+| stats count AS changes, values(winlog.event_data.param2) AS from_type, values(winlog.event_data.param3) AS to_type by winlog.event_data.param1
+| sort -changes
 ```
 {% endcode %}
 
-{% code title="Linux auditd Data View | executions per host and user" %}
+{% code title="Metrics Data View | memory use per Node" %}
 ```strikeql
-audit.type = "SYSCALL" AND audit.syscall_name IN ("execve", "execveat")
-| stats count AS executions, dc(process.file.path) AS binaries by device.hostname, actor.user.name
-| sort -executions
+data_stream = "polarstrike.node.metrics"
+| stats avg(host.memory_percent) AS avg_memory, perc95(host.memory_percent) AS p95_memory, max(host.memory_percent) AS max_memory by instance
+| sort -p95_memory
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [Aggregate functions](../functions/aggregate.md)
 * [eventstats](eventstats.md)

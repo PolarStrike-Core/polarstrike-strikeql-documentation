@@ -1,63 +1,57 @@
 ---
-description: "Rank records by vector similarity, keyword relevance or both with the retrieve source head."
-tags: [StrikeQL, Commands, Sources, Retrieval]
+description: "Find the records closest to a vector, a text search or both with the StrikeQL retrieve command."
+tags: [StrikeQL, Commands, retrieve, Vector]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # retrieve
 
-`retrieve` is a source head that ranks candidate records and passes the top `k` into the pipeline. It is the one retrieval path of the Indexer: with only a vector it ranks by cosine similarity, with only a keyword expression it ranks by BM25 relevance, and with both it fuses the two rankings with Reciprocal Rank Fusion. The platform knowledge base search sends its queries through `retrieve`.
+`retrieve` starts a query by ranking records and passing the best `k` into the pipeline. With only a vector it ranks by cosine similarity. With only search words it ranks by keyword relevance (BM25). With both, it merges the two rankings (Reciprocal Rank Fusion). The knowledge base search of the platform runs its searches through `retrieve`.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the retrieve command" %}
 ```strikeql
-retrieve field=<vector field> vector=[<number>, ...] [k=<n>] [rrf_k=<number>] [approximate=true [nprobe=<n>]] [filter="<filter>"] [<relevance expression>] [| <commands>]
+retrieve field=<vector field> vector=[<number>, ...] [k=<n>] [rrf_k=<number>] [approximate=true [nprobe=<n>]] [filter="<filter>"] [<search words>] [| <commands>]
 ```
 {% endcode %}
 
 ## Arguments
 
-| Argument | Required | Default | Description |
+| Argument | Required | Default | What it does |
 | --- | --- | --- | --- |
-| `field=` | Yes | | The vector field, for example `'embedding'` in a knowledge base Index |
-| `vector=` | Yes | | A non-empty JSON array of finite numbers. Its length must match the field's dimension, which the Index model declares (384 for the `rag` model). |
-| `k=` | No | `10` | Number of ranked records, 1 to 1,000 |
-| `rrf_k=` | No | `60` | Reciprocal Rank Fusion constant; a positive finite number |
-| `approximate=` | No | `false` | `true` uses the approximate vector index when the Index has one. The result reports whether approximation was served. |
-| `nprobe=` | No | | Partitions to probe with `approximate=true`, 1 to 256. Without `approximate=true` it is an error. |
-| `filter=` | No | | A JSON-quoted filter that restricts the candidates before ranking. It must use structured field predicates (`SQL2011` otherwise). |
-| relevance expression | No | | Filter-grammar terms after the options. Text terms are scored with BM25. |
+| `field=` | Yes | | The field that holds the vectors, such as `'embedding'` in a knowledge base Index |
+| `vector=` | Yes | | A list of finite numbers. It must be as long as the vectors of the field, which the Index's model sets: 384 numbers for the `rag` model. |
+| `k=` | No | `10` | How many records to return, 1 to 1,000 |
+| `rrf_k=` | No | `60` | The constant that weights the merged ranking. A number above 0. |
+| `approximate=` | No | `false` | `true` uses the Index's approximate vector index when it has one. The result says whether it was used. |
+| `nprobe=` | No | | How many parts of the approximate index to search, 1 to 256. Only with `approximate=true`. |
+| `filter=` | No | | A filter in double quotes that narrows the records before ranking. It must compare fields with values. |
+| search words | No | | Search terms after the options. Words are scored by keyword relevance. |
 
-Each option may appear once. Invalid option values are error `SQL3004`.
+Each option can appear once. A wrong value is refused with a message that names the option.
 
 ## Output
 
-Each ranked record enters the pipeline with four added fields: `score` (the fused score), `vector_score`, `vector_rank` and `keyword_rank`.
+Each record comes into the pipeline with four more fields: `score` (the merged score), `vector_score`, `vector_rank` and `keyword_rank`.
 
 ## Rules
 
-* Legal only as the first stage (`SQL1017` elsewhere).
-* Execution profile: distributed source.
+* `retrieve` can only start a query. Anywhere else it is refused.
+* A vector of the wrong length ranks nothing. Always pass the whole vector that the Index's model made.
 
 ## Examples
 
-The knowledge base service builds queries of this shape: it also adds the knowledge base identifier and embedding space to `filter=`. The real vector has 384 numbers; the example shortens it.
+The knowledge base search builds queries of this shape, and also adds its own scope to `filter=`. A real vector has 384 numbers. The examples shorten it.
 
-{% code title="Knowledge base Index | shape of a knowledge base retrieval (vector shortened)" %}
+{% code title="Knowledge base Index | a knowledge base search (vector shortened)" %}
 ```strikeql
 retrieve field='embedding' vector=[0.0123, -0.0456, 0.0789] k=8 filter="NOT 'kb_generation':*"
 ```
 {% endcode %}
 
-{% hint style="warning" %}
-A vector whose length does not match the field's declared dimension does not rank. Always pass the full embedding that the same model produced for the Index.
-{% endhint %}
-
-Hybrid ranking adds a relevance expression, and later stages work on the ranked rows:
-
-{% code title="Knowledge base Index | hybrid ranking, then keep strong matches (vector shortened)" %}
+{% code title="Knowledge base Index | vector and keyword ranking together, then keep strong matches (vector shortened)" %}
 ```strikeql
 retrieve field='embedding' vector=[0.0123, -0.0456, 0.0789] k=20 content:kerberoasting
 | where score > 0.01
@@ -65,7 +59,7 @@ retrieve field='embedding' vector=[0.0123, -0.0456, 0.0789] k=20 content:kerbero
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [Vector functions](../functions/vector.md)
 * [from and search](from.md)

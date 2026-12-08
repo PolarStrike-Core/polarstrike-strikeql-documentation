@@ -1,54 +1,55 @@
 ---
-description: "Convert columns to number, string, boolean or canonical UTC timestamp values with convert."
-tags: [StrikeQL, Commands, Types]
+description: "Change the type of columns to number, text, true or false, or time with the StrikeQL convert command."
+tags: [StrikeQL, Commands, convert]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # convert
 
-`convert` changes the type of one or more columns. A value that cannot be converted becomes null; the command never guesses.
+`convert` changes the type of one or more columns. A value that cannot be converted becomes null. The command never guesses.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the convert command" %}
 ```strikeql
 | convert <function>(<field>) [AS <output>] [, <function>(<field>) [AS <output>] ...]
 ```
 {% endcode %}
 
-## Conversion functions
+## Conversions
 
-| Function names | Result |
+| Write | Result |
 | --- | --- |
-| `number`, `num`, `tonumber` | Number. Text must be a valid number. |
-| `string`, `str`, `tostring` | String |
-| `bool`, `boolean`, `tobool` | Boolean |
-| `timestamp`, `time`, `datetime` | Canonical UTC timestamp from RFC 3339 text or epoch seconds |
+| `number`, `num` or `tonumber` | A number. The text must be a valid number. |
+| `string`, `str` or `tostring` | Text |
+| `bool`, `boolean` or `tobool` | True or false |
+| `timestamp`, `time` or `datetime` | A time in UTC, from RFC 3339 text or seconds since 1970 |
 
-Each function takes exactly one field. Without `AS`, the result replaces the field. Any other function name is an error.
+Each conversion takes one field. Without `AS`, the result replaces the field. Any other name is refused.
 
 ## Examples
 
-{% code title="Cisco ASA firewall Data View | message IDs as numbers for range logic" %}
+{% code title="Windows Data View | event IDs as numbers, for a range" %}
 ```strikeql
-log_type = "traffic"
-| convert number(asa.message_id) AS message_number
-| where message_number >= 302013 AND message_number <= 302016
-| stats count by message_number
+winlog.channel = "System"
+| convert number(winlog.event_id) AS event_number
+| where event_number >= 7000 AND event_number < 8000
+| stats count by event_number
 ```
 {% endcode %}
 
-{% code title="Windows Data View | logon type as a number" %}
+{% code title="Windows Data View | the time Windows wrote each event, as a time" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4624
-| convert number(logon_type_id) AS logon_type
-| where logon_type = 10
-| stats count by device.hostname
+winlog.channel = "Windows PowerShell" AND winlog.event_id = 400
+| convert timestamp(winlog.time_created) AS created
+| eval delay_seconds = tonumber(@timestamp - created)
+| fields @timestamp, created, delay_seconds
+| head 20
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [Conversion functions](../functions/conversion.md)
 * [Data types](../data-types.md)

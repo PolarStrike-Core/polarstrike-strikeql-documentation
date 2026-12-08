@@ -1,48 +1,49 @@
 ---
-description: "Replace null and missing values with a typed value in named columns or in every column with fillnull."
-tags: [StrikeQL, Commands, Shaping]
+description: "Fill in missing and empty values with the StrikeQL fillnull command."
+tags: [StrikeQL, Commands, fillnull]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # fillnull
 
-`fillnull` replaces null and missing values. With no fields listed, it fills every visible column.
+`fillnull` replaces null and missing values. Without a list of fields, it fills every column of the result.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the fillnull command" %}
 ```strikeql
-| fillnull [value=<literal>] [<field> ...]
+| fillnull [value=<value>] [<field> ...]
 ```
 {% endcode %}
 
 ## Arguments
 
-| Argument | Required | Default | Description |
+| Argument | Required | Default | What it does |
 | --- | --- | --- | --- |
-| `value=` | No | `0` | The replacement. A quoted value is a string; unquoted `true`, `false`, `null` and numbers keep their type. May appear once. |
-| `<field>` | No | every visible column | Columns to fill. Any other `name=value` option is an error. |
+| `value=` | No | `0` | The value to put in. A value in quotes is text. `true`, `false`, `null` and numbers without quotes keep their type. Can appear once. |
+| `<field>` | No | Every column | The columns to fill. Any other `name=value` option is refused. |
 
 ## Examples
 
-{% code title="Windows Data View | zero for hosts with no failures in a timechart" %}
+{% code title="Windows Data View | zero for hours with no events on a channel" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625
-| timechart span=1h count by device.hostname
+winlog.channel IN ("System", "Application", "Windows PowerShell")
+| timechart span=1h count by winlog.channel
 | fillnull value=0
 ```
 {% endcode %}
 
-{% code title="Linux SSH authentication Data View | label missing authentication methods" %}
+{% code title="Windows Data View | a label for Application events without a program name" %}
 ```strikeql
-ssh.event IN ("accepted", "failed")
-| fillnull value="unknown" auth_method
-| stats count by auth_method, ssh.event
+winlog.channel = "Application"
+| fillnull value="(no program)" application.name
+| stats count by application.name
+| sort -count
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [Data types](../data-types.md#null)
 * [Conditional functions](../functions/conditional.md)

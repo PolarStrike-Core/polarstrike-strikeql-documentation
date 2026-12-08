@@ -1,17 +1,17 @@
 ---
-description: "Generate synthetic rows with makeresults to test eval expressions and functions without reading an Index."
-tags: [StrikeQL, Commands, Sources]
+description: "Make test rows to try expressions and functions on known values with the StrikeQL makeresults command."
+tags: [StrikeQL, Commands, makeresults]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # makeresults
 
-`makeresults` replaces the current rows with `count` synthetic rows. Each row has one column, `_time`, set to the query's captured evaluation time. Use it to try expressions and functions on known values.
+`makeresults` replaces the current rows with `count` made-up rows. Each row has one column, `_time`, set to the moment the query started. Use it to try expressions and functions on values you choose.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the makeresults command" %}
 ```strikeql
 | makeresults [count=<n>]
 ```
@@ -19,34 +19,37 @@ updatedAt: "2026-11-20"
 
 ## Arguments
 
-| Argument | Required | Default | Description |
+| Argument | Required | Default | What it does |
 | --- | --- | --- | --- |
-| `count=` | No | `1` | Number of rows, 1 to 10,000. Any other option or value is error `SQL1012`. |
+| `count=` | No | `1` | How many rows, from 1 to 10,000. Any other option or value is refused. |
 
-## Behavior
+## How it works
 
-* `makeresults` is an ordinary pipeline stage, so it follows a stage 0 filter. Write `*` as stage 0.
-* It discards the rows of earlier stages.
-* Its output depends on the evaluation time (determinism: contextual). Execution profile: single execution owner.
+* `makeresults` is a normal stage, so it comes after the first stage. Write `*` there.
+* It drops the rows of the stages before it.
+* `_time` is the same in every row: the moment the query started.
 
 ## Examples
 
-{% code title="Any Data View | test a regular expression on a real Sysmon command line" %}
+{% code title="Any Data View | test a regular expression on a sample command line" %}
 ```strikeql
-* | makeresults
-| eval cmd = "powershell.exe -nop -w hidden -enc SQBFAFgA"
+*
+| makeresults
+| eval cmd = "powershell.exe -NoProfile -EncodedCommand SQBFAFgA"
 | eval encoded = match(cmd, "(?i)\\s-enc(odedcommand)?\\s")
+| fields cmd, encoded
 ```
 {% endcode %}
 
-{% code title="Any Data View | try relative_time snapping" %}
+{% code title="Any Data View | try relative_time rounding" %}
 ```strikeql
-* | makeresults count=3
+*
+| makeresults count=3
 | eval start_of_day = relative_time(_time, "@d"), week_ago = relative_time(_time, "-7d@d")
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [eval](eval.md)
 * [Functions](../functions/README.md)

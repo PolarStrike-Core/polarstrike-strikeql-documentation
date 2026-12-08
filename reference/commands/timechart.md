@@ -1,17 +1,17 @@
 ---
-description: "Aggregate rows into fixed time buckets with timechart, optionally split into one column per value."
-tags: [StrikeQL, Commands, Aggregation, Time]
+description: "Sum up rows in fixed time buckets with the StrikeQL timechart command, for charts over time."
+tags: [StrikeQL, Commands, timechart]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-28"
+updatedAt: "2026-12-05"
 ---
 
 # timechart
 
-`timechart` buckets rows by their primary time field into fixed spans, computes aggregates per bucket, and returns one row per bucket in time order. With `BY`, it pivots each split value into its own column. Dashboard time-series panels use it.
+`timechart` puts rows into time buckets of a fixed size by their time, computes aggregates for each bucket, and returns one row per bucket in time order. With `BY`, each value of the split field gets its own column. Charts over time on dashboards use it.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the timechart command" %}
 ```strikeql
 | timechart [span=<duration>] <aggregate> [AS <name>] [, ...] [BY <field>]
 ```
@@ -19,56 +19,56 @@ updatedAt: "2026-11-28"
 
 ## Arguments
 
-| Argument | Required | Default | Description |
+| Argument | Required | Default | What it does |
 | --- | --- | --- | --- |
-| `span=` | No | `60` (one minute) | Bucket width. A positive number of seconds, or a number with `ns`, `us`, `ms`, `s`, `m`, `h`, `d` or `w`. Calendar units are not allowed (`SQL1009`). |
-| `<aggregate>` | Yes | | Any [aggregate function](../functions/aggregate.md) except `defagg` compound aggregates |
-| `AS <name>` | No | call text | Output name of the aggregate |
-| `BY <field>` | No | | One split field. A second field is an error. |
+| `span=` | No | `60`, one minute | The size of each bucket: a number of seconds above 0, or a number with `ns`, `us`, `ms`, `s`, `m`, `h`, `d` or `w`. Months and years are refused. |
+| `<aggregate>` | Yes | | Any [aggregate function](../functions/aggregate.md) except those you define with `defagg` |
+| `AS <name>` | No | The call | The name of the aggregate's column |
+| `BY <field>` | No | | One field to split by. A second field is refused. |
 
 ## Output
 
 | Case | Columns |
 | --- | --- |
-| No `BY` | `_time`, then one column per aggregate |
-| `BY` with one aggregate | `_time`, then one column per split value |
-| `BY` with several aggregates | `_time`, then `<value>:<aggregate name>` for each pair |
+| No `BY` | `_time`, then one column for each aggregate |
+| `BY` and one aggregate | `_time`, then one column for each split value |
+| `BY` and several aggregates | `_time`, then `<value>:<aggregate name>` for each pair |
 
-* `_time` is the bucket start as an RFC 3339 UTC timestamp. Buckets are aligned to the Unix epoch.
-* Split columns are sorted by their label. A null split value is labeled `(null)` and an empty string `(empty)`.
-* A bucket that has no rows for a split value has a null cell.
-* The time comes from the Index model's primary time field: `@timestamp` on Atlas Indexes.
+* `_time` is the start of the bucket, in UTC. Buckets line up with whole spans counted from 1 January 1970.
+* Split columns are sorted by name. A null split value is named `(null)`, and empty text `(empty)`.
+* A bucket with no rows for a split value has an empty cell.
+* The time comes from `@timestamp` on Atlas Indexes.
 
 ## Limits
 
-A pivot may produce at most 256 columns (`SQL5002`). The number of cells it visits (buckets times split values) has no fixed ceiling; it is charged to the Indexer's query memory.
+The result can have at most 256 columns. More is refused as over a limit.
 
 ## Examples
 
-{% code title="Windows Data View | failed logons per hour by outcome (from the Windows authentication dashboard)" %}
+{% code title="Windows Data View | events per hour by channel" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id IN (4624, 4625) AND NOT actor.user.name = "*$" AND NOT logon_type_id IN (0, 5)
-| eval outcome = if(winlog.event_id = "4624", "Success", "Failure")
-| timechart span=1h count by outcome
+winlog.channel IN ("System", "Application", "Windows PowerShell")
+| timechart span=1h count by winlog.channel
 ```
 {% endcode %}
 
-{% code title="Linux SSH authentication Data View | failed SSH logins per host every 15 minutes" %}
+{% code title="Metrics Data View | average CPU per Node every 15 minutes" %}
 ```strikeql
-ssh.event = "failed" | timechart span=15m count by device.hostname
+data_stream = "polarstrike.node.metrics"
+| timechart span=15m avg(host.cpu_percent) by instance
 ```
 {% endcode %}
 
-{% code title="Cisco ASA firewall Data View | traffic volume and connections per 5 minutes" %}
+{% code title="Metrics Data View | records taken in and the slowest query, per hour" %}
 ```strikeql
-asa.message_id IN (302014, 302016)
-| timechart span=5m sum(traffic.bytes) AS bytes, count AS connections
+data_stream = "polarstrike.indexer.metrics"
+| timechart span=1h increase(ingest.records_total) AS records, max(query.duration_max_ms) AS slowest_query_ms
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [chart](chart.md)
 * [bin](bin.md)
 * [Time ranges](../syntax/time-ranges.md)
-* [Dashboards and reports](../../guides/dashboards-and-reports.md)
+* [Write queries for dashboards and reports](../../guides/dashboards-and-reports.md)

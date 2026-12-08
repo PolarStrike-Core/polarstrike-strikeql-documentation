@@ -1,57 +1,55 @@
 ---
-description: "Apply one eval template to every column that matches a wildcard pattern with foreach."
-tags: [StrikeQL, Commands, Analytics]
+description: "Run the same eval on every column whose name matches a pattern with the StrikeQL foreach command."
+tags: [StrikeQL, Commands, foreach]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # foreach
 
-`foreach` runs an `eval` template once for each column whose name matches a pattern. In the template, `<<FIELD>>` stands for the matched column name. Use it on pivoted results, where column names come from data.
+`foreach` runs one `eval` for each column whose name matches a pattern. In the `eval`, `<<FIELD>>` stands for the name of the column. Use it after `chart` or `timechart`, where the column names come from the data.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the foreach command" %}
 ```strikeql
-| foreach <pattern> [, <pattern> ...] [ eval <assignments using <<FIELD>>> ]
+| foreach <pattern> [, <pattern> ...] [ eval <assignments that use <<FIELD>>> ]
 ```
 {% endcode %}
 
 ## Arguments
 
-| Argument | Required | Description |
+| Argument | Required | What it does |
 | --- | --- | --- |
-| `<pattern>` | Yes, at least one | A column name with `*` wildcards, separated by commas or spaces. A single-quoted pattern is a literal column name. |
-| `[ eval ... ]` | Yes | The template in brackets. It must be an `eval` stage; nothing may follow the closing bracket. |
+| `<pattern>` | Yes, at least one | A column name, where `*` matches any characters. Separate patterns with commas or spaces. A pattern in single quotes is one exact column name. |
+| `[ eval ... ]` | Yes | The `eval` in square brackets. Nothing can follow the closing bracket. |
 
-## Behavior
+## How it works
 
-* `<<FIELD>>` is replaced by the matched column name written as a quoted identifier, so names with spaces, dots or punctuation work.
-* The template is checked when the query is compiled, against a probe column. A template that is not `eval` is an error, so a command with side effects can never run once per column.
-* Execution profile: distributed when reducible.
+* `<<FIELD>>` becomes the column name in single quotes, so names with spaces, dots or other characters work.
+* The `eval` is checked when you write the query. Anything other than `eval` is refused, so no other command can run once per column.
 
 ## Examples
 
-{% code title="Windows Data View | logon outcomes per host as percentages" %}
+{% code title="Windows Data View | the share of each level per channel, in percent" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id IN (4624, 4625)
-| eval outcome = if(winlog.event_id = "4624", "success", "failure")
-| chart count over device.hostname by outcome
+winlog.channel IN ("System", "Application")
+| chart count over winlog.channel by winlog.level
 | fillnull value=0
 | addtotals total
-| foreach success, failure [ eval <<FIELD>> = round(100 * <<FIELD>> / total, 1) ]
+| foreach 2, 3, 4 [ eval <<FIELD>> = round(100 * <<FIELD>> / total, 1) ]
 ```
 {% endcode %}
 
-{% code title="Cisco ASA firewall Data View | round every byte statistic" %}
+{% code title="Metrics Data View | round every average" %}
 ```strikeql
-asa.message_id IN (302014, 302016)
-| stats avg(traffic.bytes) AS avg_bytes, stdev(traffic.bytes) AS stdev_bytes by dst_endpoint.port
-| foreach *_bytes [ eval <<FIELD>> = round(<<FIELD>>, 0) ]
+data_stream = "polarstrike.node.metrics"
+| stats avg(host.cpu_percent) AS avg_cpu, avg(host.memory_percent) AS avg_memory by instance
+| foreach avg_* [ eval <<FIELD>> = round(<<FIELD>>, 1) ]
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [eval](eval.md)
 * [timechart](timechart.md)

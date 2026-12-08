@@ -1,17 +1,17 @@
 ---
-description: "Compute new or replacement columns with eval, one or several assignments per stage."
-tags: [StrikeQL, Commands, Shaping]
+description: "Compute new columns, or change existing ones, from expressions with the StrikeQL eval command."
+tags: [StrikeQL, Commands, eval]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # eval
 
-`eval` computes one or more columns from expressions. Each assignment writes its result to the named column, creating it or replacing an existing one.
+`eval` computes one or more columns from expressions. Each assignment writes its result to the named column, and creates the column or replaces it.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the eval command" %}
 ```strikeql
 | eval <field> = <expression> [, <field> = <expression> ...]
 ```
@@ -19,48 +19,46 @@ updatedAt: "2026-11-20"
 
 ## Arguments
 
-| Argument | Required | Description |
+| Argument | Required | What it does |
 | --- | --- | --- |
-| `<field>` | Yes | Target column. A dotted path or a quoted identifier is allowed. |
+| `<field>` | Yes | The column to write. A dotted path or a name in single quotes is allowed. |
 | `<expression>` | Yes | Any [expression](../syntax/expressions.md) |
 
-## Behavior
+## How it works
 
-* Assignments are separated by top-level commas. Commas inside function calls stay with the call.
-* Assignments run left to right, so a later assignment can use a column an earlier one created.
-* A missing `=` is error `SQL1020`; a missing target or expression is error `SQL3001`.
-* Execution profile: distributed per row.
+* Separate assignments with commas. Commas inside a function call belong to the call.
+* Assignments run from left to right, so a later one can use a column an earlier one created.
+* An assignment without `=`, without a column or without an expression is refused.
 
 ## Examples
 
-{% code title="Windows Data View | effective failure reason (from the Windows authentication dashboard)" %}
+{% code title="Windows Data View | name the level of each Application event" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625
-| eval reason_code = if(winlog.event_data.SubStatus = "0x0", winlog.event_data.Status, winlog.event_data.SubStatus)
-| stats count AS failures, dc(actor.user.name) AS accounts by reason_code
-| lookup windows_logon_failure_codes reason_code
-| sort -failures
+winlog.channel = "Application"
+| eval level_name = case(winlog.level == "2", "Error", winlog.level == "3", "Warning", default = "Information")
+| stats count by level_name, metadata.product.name
+| sort -count
 ```
 {% endcode %}
 
 {% code title="Windows Data View | several assignments in one stage" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id IN (4720, 4728, 4732, 4756)
-| eval account_sid = coalesce(winlog.event_data.MemberSid, winlog.event_data.TargetSid), created = if(winlog.event_id = "4720", 1, 0), added = 1 - created
-| stats sum(created) AS creations, sum(added) AS group_additions by account_sid
-| where creations >= 1 AND group_additions >= 1
+winlog.channel = "System" AND winlog.event_id = 7040
+| eval service = winlog.event_data.param1, disabled = if(winlog.event_data.param3 = "disabled", 1, 0), enabled = 1 - disabled
+| stats sum(disabled) AS times_disabled, sum(enabled) AS other_changes by service
+| sort -times_disabled
 ```
 {% endcode %}
 
-{% code title="Alerts Data View | normalize severity text" %}
+{% code title="Metrics Data View | free disk space per Node in gigabytes" %}
 ```strikeql
-data_stream = "polarstrike.detection.alerts"
-| eval alert_severity = lower(_severity)
-| timechart span=1h count by alert_severity
+data_stream = "polarstrike.node.metrics" AND host.disk_total_bytes > 0
+| eval free_gb = round((host.disk_total_bytes - host.disk_bytes) / 1073741824, 1)
+| stats latest(free_gb) AS free_gb by instance
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [Expressions](../syntax/expressions.md)
 * [Functions](../functions/README.md)

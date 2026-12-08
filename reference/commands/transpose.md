@@ -1,17 +1,17 @@
 ---
-description: "Swap rows and columns of a small result with transpose."
-tags: [StrikeQL, Commands, Reshaping]
+description: "Turn rows into columns with the StrikeQL transpose command."
+tags: [StrikeQL, Commands, transpose]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # transpose
 
-`transpose` turns the first N rows into columns. Each original column becomes a row.
+`transpose` turns the first rows into columns. Each column of the input becomes a row.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the transpose command" %}
 ```strikeql
 | transpose [<limit>]
 ```
@@ -19,34 +19,34 @@ updatedAt: "2026-11-20"
 
 ## Arguments
 
-| Argument | Required | Default | Description |
+| Argument | Required | Default | What it does |
 | --- | --- | --- | --- |
-| `<limit>` | No | `5` | How many input rows become columns |
+| `<limit>` | No | `5` | How many rows become columns |
 
 ## Output
 
-A `column` column that holds the original column names, then one column per transposed row, named `row 1`, `row 2` and so on. Execution profile: global coordinator stage.
+A `column` column with the names of the input columns, then one column for each row, named `row 1`, `row 2` and so on.
 
 ## Examples
 
-{% code title="Windows Data View | one-row summary shown vertically" %}
+{% code title="Windows Data View | a one-row summary, shown top to bottom" %}
 ```strikeql
-winlog.channel = "Security"
-| stats count AS events, dc(actor.user.name) AS accounts, dc(device.hostname) AS hosts
+winlog.channel = "System"
+| stats count AS events, dc(winlog.event_id) AS event_ids, dc(metadata.product.name) AS providers, dc(device.hostname) AS hosts
 | transpose
 ```
 {% endcode %}
 
-{% code title="Linux auditd Data View | compare the three busiest hosts side by side" %}
+{% code title="Windows Data View | the three busiest channels side by side" %}
 ```strikeql
-audit.type = "SYSCALL"
-| stats count AS syscalls, dc(actor.user.name) AS users, dc(process.file.path) AS binaries by device.hostname
-| sort -syscalls
+*
+| stats count AS events, dc(winlog.event_id) AS event_ids, dc(metadata.product.name) AS providers by winlog.channel
+| sort -events
 | transpose 3
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [untable and xyseries](untable-and-xyseries.md)
 * [fields and table](fields.md)

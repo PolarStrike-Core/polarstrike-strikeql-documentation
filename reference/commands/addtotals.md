@@ -1,17 +1,17 @@
 ---
-description: "Add a per-row total of every numeric column with addtotals."
-tags: [StrikeQL, Commands, Analytics]
+description: "Add the total of the number columns of each row with the StrikeQL addtotals command."
+tags: [StrikeQL, Commands, addtotals]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # addtotals
 
-`addtotals` sums the numeric values of each row and writes the total to a new column.
+`addtotals` adds up the number values of each row and writes the total to a new column.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the addtotals command" %}
 ```strikeql
 | addtotals [<output>]
 ```
@@ -19,37 +19,36 @@ updatedAt: "2026-11-20"
 
 ## Arguments
 
-| Argument | Required | Default | Description |
+| Argument | Required | Default | What it does |
 | --- | --- | --- | --- |
-| `<output>` | No | `Total` | At most one output column name |
+| `<output>` | No | `Total` | The name of the total column. At most one. |
 
-## Behavior
+## How it works
 
-* Every visible column except the output column is summed when its value is a number. Text is skipped, including text that looks numeric.
-* When every summed value is an integer, the total is an exact integer.
-* A row with no numeric value gets a null total.
-* Execution profile: distributed per row.
+* Every column except the total column is added when its value is a number. Text is skipped, even text that looks like a number.
+* When every value is a whole number, the total is an exact whole number.
+* A row with no number value gets an empty total.
 
 ## Examples
 
-{% code title="Windows Data View | total failed logons per hour across hosts" %}
+{% code title="Windows Data View | events per hour across the three main channels" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625
-| timechart span=1h count by device.hostname
+winlog.channel IN ("System", "Application", "Windows PowerShell")
+| timechart span=1h count by winlog.channel
 | fillnull value=0
-| addtotals all_hosts
+| addtotals all_channels
 ```
 {% endcode %}
 
-{% code title="Cisco ASA firewall Data View | bytes in plus bytes out per connection" %}
+{% code title="Metrics Data View | buffered and dropped Telemetry together, per Node" %}
 ```strikeql
-_exists_:traffic.bytes_in
-| fields src_endpoint.ip, dst_endpoint.ip, traffic.bytes_in, traffic.bytes_out
-| addtotals total_bytes
+data_stream = "polarstrike.node.metrics"
+| stats max(pipeline.telemetry_buffered) AS buffered, max(pipeline.telemetry_dropped) AS dropped by instance
+| addtotals not_delivered
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [foreach](foreach.md)
 * [timechart](timechart.md)

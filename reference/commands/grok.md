@@ -1,17 +1,17 @@
 ---
-description: "Extract typed columns at search time with grok and the same named pattern library as ingest pipelines."
-tags: [StrikeQL, Commands, Extraction]
+description: "Pull typed columns out of text while a query runs, with the StrikeQL grok command and its named patterns."
+tags: [StrikeQL, Commands, grok, Extraction]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # grok
 
-`grok` matches a text field against a grok pattern and writes each named capture to a column. It uses the same grok compiler and pattern library as the ingest pipelines, so a pattern that works in a pack pipeline works here.
+`grok` matches a text field against a pattern built from named building blocks, such as `%{INT}` or `%{IP}`, and writes each capture to a column. It can turn a capture into a number as it extracts it. Ingest pipelines use the same patterns, so a pattern that works in a pack pipeline works here.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the grok command" %}
 ```strikeql
 | grok [field=<field>] "<pattern>"
 ```
@@ -19,37 +19,59 @@ updatedAt: "2026-11-20"
 
 ## Arguments
 
-| Argument | Required | Default | Description |
-| --- | --- | --- | --- |
-| `field=` | No | `_message` | The input field. At most one option. |
-| pattern | Yes | | One quoted pattern, last on the stage. `%{PATTERN:name}` captures into `name`; `%{PATTERN:name:int}` and `%{PATTERN:name:float}` convert the capture. A pattern without any capture is an error. |
+| Argument | Required | What it does |
+| --- | --- | --- |
+| `field=<field>` | No | The text to read. `_message` by default. It is the only option. |
+| The pattern | Yes | One quoted pattern, last in the stage. It needs at least one capture. |
+
+In the pattern:
+
+| You write | It means |
+| --- | --- |
+| `%{NAME}` | Match the building block `NAME`, without keeping it |
+| `%{NAME:column}` | Match it and keep it in `column`, as text |
+| `%{NAME:column:int}` | Keep it as a whole number. `:float` keeps a decimal number, `:string` keeps text. |
+| Any other text | A regular expression, matched as written |
+
+## Building blocks
+
+| Kind | Names |
+| --- | --- |
+| Text | `WORD`, `NOTSPACE`, `SPACE`, `DATA` (as little as possible), `GREEDYDATA` (as much as possible), `QUOTEDSTRING`, `QS`, `UUID`, `USERNAME`, `USER`, `LOGLEVEL` |
+| Numbers | `INT`, `POSINT`, `NONNEGINT`, `BASE10NUM`, `NUMBER` |
+| Network | `IPV4`, `IPV6`, `IP`, `HOSTNAME`, `IPORHOST`, `PORT`, `MAC` |
+| Paths and addresses | `PATH`, `URIPATH`, `URIPARAM`, `URIPATHPARAM`, `URIPROTO`, `URIHOST`, `URI`, `EMAILLOCALPART`, `EMAILADDRESS` |
+| Time | `YEAR`, `MONTHNUM`, `MONTHDAY`, `HOUR`, `MINUTE`, `SECOND`, `TIME`, `TIMESTAMP_ISO8601`, `HTTPDATE` |
+| Web | `HTTPMETHOD`, `HTTPVERSION`, `COMMONAPACHELOG`, `COMBINEDAPACHELOG` |
+
+An unknown name, or a type other than `int`, `float` or `string`, is refused.
 
 ## Behavior
 
-* Captures with `:int` or `:float` are numbers; other captures are strings.
-* Rows where the pattern does not match keep null in the capture columns.
-* Execution profile: distributed per row.
+* The pattern matches anywhere in the text unless it starts with `^` or ends with `$`.
+* A row whose text does not match keeps its columns as they were. A new column stays empty in that row.
+* `grok` runs on each Indexer, row by row.
 
 ## Examples
 
-{% code title="Linux auditd Data View | record type and serial from the raw audit line" %}
+{% code title="Windows Data View | the range of record numbers in each Windows log" %}
 ```strikeql
-audit.type = "SYSCALL"
-| grok field=_message "type=%{WORD:record_type} msg=audit\(%{NUMBER:audit_time}:%{INT:audit_serial:int}\)"
-| stats count, max(audit_serial) AS last_serial by device.hostname, record_type
+winlog.channel IN ("System", "Application")
+| grok field=event.original "<EventRecordID>%{INT:record_number:int}</EventRecordID>"
+| stats min(record_number) AS first_record, max(record_number) AS last_record, count AS records by winlog.channel
 ```
 {% endcode %}
 
-{% code title="Linux auditd Data View | syscall number and result" %}
+{% code title="Windows Data View | the highest PowerShell sequence number on each host" %}
 ```strikeql
-audit.type = "SYSCALL"
-| grok field=_message "syscall=%{INT:syscall_number:int} success=%{WORD:syscall_success}"
-| stats count by syscall_number, syscall_success
+winlog.channel = "Windows PowerShell" AND winlog.event_id = 400
+| grok field=winlog.event_data.param3 "SequenceNumber=%{INT:sequence:int}"
+| stats max(sequence) AS highest_sequence, count AS engines by device.hostname
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [rex](rex.md)
 * [dissect](dissect.md)
-* [extract and kv](extract.md)
+* [extract](extract.md)

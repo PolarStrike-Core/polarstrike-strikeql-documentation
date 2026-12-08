@@ -5,6 +5,7 @@
 * [Overview](README.md)
 * [Before you begin](before-you-begin.md)
 * [Quickstart](guides/getting-started.md)
+* [Write queries in the editor](guides/query-editor.md)
 
 ## Concepts
 
@@ -58,7 +59,7 @@
   * [rex](reference/commands/rex.md)
   * [grok](reference/commands/grok.md)
   * [dissect](reference/commands/dissect.md)
-  * [extract and kv](reference/commands/extract.md)
+  * [extract](reference/commands/extract.md)
   * [mvexpand](reference/commands/mvexpand.md)
   * [makemv and nomv](reference/commands/makemv-and-nomv.md)
   * [transaction](reference/commands/transaction.md)
@@ -102,4 +103,4 @@
 
 ## Troubleshooting
 
-* [Errors and limits](guides/errors-and-limits.md)
+* [Fix query errors and refusals](guides/errors-and-limits.md)

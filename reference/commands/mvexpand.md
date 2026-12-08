@@ -1,17 +1,17 @@
 ---
-description: "Turn each element of a multivalue field into its own row with mvexpand."
-tags: [StrikeQL, Commands, Multivalue]
+description: "Make one row for each item of a list with the StrikeQL mvexpand command."
+tags: [StrikeQL, Commands, mvexpand, Multivalue]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # mvexpand
 
-`mvexpand` replaces each row with one row per element of a multivalue field. The other columns are copied onto every new row.
+`mvexpand` replaces each row with one row for each item of a list field. The other columns are copied onto every new row.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the mvexpand command" %}
 ```strikeql
 | mvexpand <field>
 ```
@@ -19,40 +19,40 @@ updatedAt: "2026-11-20"
 
 ## Arguments
 
-| Argument | Required | Description |
+| Argument | Required | What it does |
 | --- | --- | --- |
-| `<field>` | Yes | Exactly one multivalue field |
+| `<field>` | Yes | One list field |
 
-## Behavior
+## How it works
 
-* A JSON array or a JSON array stored as text expands to one row per element.
-* A scalar value passes through as one row.
-* A row whose array is empty is removed.
-* Execution profile: distributed per row.
+* A list, or a list stored as JSON text, gives one row for each item.
+* A single value passes through as one row.
+* A row whose list is empty is removed.
 
 ## Examples
 
-{% code title="Alerts Data View | alerts per MITRE ATT&CK technique (from Atlas Essentials)" %}
+{% code title="Metrics Data View | the Nodes that run each kind of input" %}
 ```strikeql
-data_stream = "polarstrike.detection.alerts"
-| mvexpand mitre.techniques
-| stats count AS alerts, dc(rule.name) AS rules by mitre.techniques
-| sort -alerts
-| head 30
+data_stream = "polarstrike.node.metrics"
+| eval input_kind = collector.inputs[*].kind
+| mvexpand input_kind
+| stats dc(instance) AS nodes by input_kind
+| sort -nodes
 ```
 {% endcode %}
 
-{% code title="Windows Data View | one row per DNS answer" %}
+{% code title="Any Data View | one row for each port in a list" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-DNS-Client/Operational" AND _exists_:dns.answers
-| eval answer = split(dns.answers, ";")
-| mvexpand answer
-| where answer != ""
-| stats dc(device.hostname) AS hosts by dns.question.name, answer
+*
+| makeresults
+| eval port = split("443,80,3389", ",")
+| mvexpand port
+| eval port_number = tonumber(port)
+| fields port, port_number
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [makemv and nomv](makemv-and-nomv.md)
 * [Multivalue functions](../functions/multivalue.md)

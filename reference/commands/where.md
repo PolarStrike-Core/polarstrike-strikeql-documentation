@@ -1,62 +1,63 @@
 ---
-description: "Keep only the rows whose expression is true with where, using the full expression grammar."
-tags: [StrikeQL, Commands, Filtering]
+description: "Keep only the rows where a condition is true with the StrikeQL where command."
+tags: [StrikeQL, Commands, where]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # where
 
-`where` evaluates a boolean expression for each row and keeps the rows where it is true. Unlike stage 0, it can compare two columns, use functions and test computed values.
+`where` works out a condition for each row and keeps the rows where it is true. Unlike the search terms of the first stage, it can compare two columns, call functions and test values that earlier stages computed.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the where command" %}
 ```strikeql
-| where <predicate>
+| where <condition>
 ```
 {% endcode %}
 
 ## Arguments
 
-| Argument | Required | Description |
+| Argument | Required | What it does |
 | --- | --- | --- |
-| `<predicate>` | Yes | An [expression](../syntax/expressions.md) of type `bool`. A predicate of another type is error `SQL3005`. |
+| `<condition>` | Yes | An [expression](../syntax/expressions.md) that gives true or false. A condition of another type is refused. |
 
-## Behavior
+## How it works
 
-* A row is kept only when the predicate is true. False and null both drop the row (three-valued logic).
-* `where` uses the expression grammar: `AND`, `OR`, `NOT`, `=`, `!=`, `<`, `>`, functions. The filter operators `:`, `IN (...)`, `LIKE` and `=~` are not available; use `in()`, `like()` and `match()`.
-* Filter as much as you can in stage 0. Stage 0 predicates prune data on the Indexers before any row is read; `where` runs on rows already read.
-* Execution profile: distributed per row.
+* A row stays only when the condition is true. False and null both drop the row.
+* `where` uses expressions: `AND`, `OR`, `NOT`, `=`, `!=`, `<`, `>` and functions. The search operators `:`, `IN (...)`, `LIKE` and `=~` do not work here. Use `in()`, `like()` and `match()` instead.
+* An expression compares types exactly. A text field such as `winlog.event_id` equals `"7040"`, not `7040`. See [Expressions](../syntax/expressions.md#comparison).
+* Filter as much as you can in the first stage. The Indexers use the first stage to skip data before they read any row, while `where` runs on rows already read.
 
 ## Examples
 
-{% code title="Windows Data View | addresses that targeted five or more unknown account names (from the shipped Detection Rule)" %}
+{% code title="Windows Data View | channels with more than 1,000 events" %}
 ```strikeql
-winlog.channel = "Security" AND ((winlog.event_id = 4625 AND winlog.event_data.SubStatus = "0xc0000064") OR (winlog.event_id = 4768 AND winlog.event_data.Status = "0x6"))
-| stats dc(actor.user.name) AS unknown_names, count AS attempts by src_endpoint.ip
-| where unknown_names >= 5
+*
+| stats count AS events, dc(winlog.event_id) AS event_ids by winlog.channel
+| where events > 1000
+| sort -events
 ```
 {% endcode %}
 
-{% code title="Linux SSH authentication Data View | external sources only" %}
+{% code title="Windows Data View | Application errors without a program name" %}
 ```strikeql
-ssh.event = "failed"
-| where isnotnull(src_endpoint.ip) AND NOT is_internal_ip(src_endpoint.ip)
-| stats count AS failures by src_endpoint.ip
+winlog.channel = "Application" AND winlog.level = 2
+| where isnull(application.name) AND winlog.event_id != "1000"
+| stats count by metadata.product.name, winlog.event_id
 ```
 {% endcode %}
 
-{% code title="Windows Data View | command lines that match a pattern list" %}
+{% code title="Windows Data View | script blocks that match a list of patterns" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-Sysmon/Operational" AND winlog.event_id = 1
-| where like(process.cmd_line, "%-enc%") OR match(process.cmd_line, "(?i)frombase64string|downloadstring")
-| fields @timestamp, device.hostname, process.file.path, process.cmd_line
+winlog.channel = "Microsoft-Windows-PowerShell/Operational" AND winlog.event_id = 4104
+| where like(winlog.event_data.ScriptBlockText, "%Get-%") OR match(winlog.event_data.ScriptBlockText, "(?i)invoke-|new-object")
+| fields @timestamp, device.hostname, winlog.event_data.ScriptBlockText
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [Expressions](../syntax/expressions.md)
 * [eval](eval.md)

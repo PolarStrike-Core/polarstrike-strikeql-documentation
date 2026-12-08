@@ -1,203 +1,189 @@
 ---
-description: "Write the StrikeQL filters analysts use every day: event IDs, accounts, addresses, wildcards, regular expressions, IN lists and noise exclusions, on metadata and document fields."
+description: "Write the filter of a StrikeQL query: exact values, parts of values, wildcards, regular expressions, fields that exist, exclusions and time bounds."
 tags: [StrikeQL, Search, Filters]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # Filter records with search patterns
 
-The filter is the part of a query before the first `|`. It decides which records the Indexers read, so a precise filter returns the right records and keeps the query fast. This page shows the filter patterns the shipped packs use, with fields from the Windows, Linux auditd, Cisco ASA, BIND DNS and ISC DHCP packs.
+The filter is the part of a query before the first `|`. It decides which records the Indexers read, so a precise filter returns the right records and keeps the query fast. The examples use the Windows pack and the **Windows** Data View.
 
-## Before you begin
+| You want to | Read |
+| --- | --- |
+| Match whole values, such as a channel and an event ID | [Match exact values](#match-exact-values) |
+| Match part of a value, with wildcards or a regular expression | [Match part of a value](#match-part-of-a-value) |
+| Keep only records that have a field | [Find records that have a field](#find-records-that-have-a-field) |
+| Pick the right operator | [Choose the operator](#choose-the-operator) |
+| Limit the time in the query itself | [Bound time in the query](#bound-time-in-the-query) |
 
-* Access to Atlas **Discover** and the `discover:read` permission. See the [Atlas documentation](/docs/atlas) and the [Platform documentation](/docs/platform).
-* At least one pack installed and receiving data. The examples name the pack and its Data View. See the [Atlas documentation](/docs/atlas) for packs.
-* Read [Run your first query](getting-started.md) if you have not run a query in **Discover** yet.
+## Match exact values
 
-## Metadata fields and document fields
+<figure><picture><source srcset="../.gitbook/assets/strikeql-patterns-exact-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-patterns-exact.webp" alt="Discover with a search for one channel, one provider and one event ID in the search bar, and the matching service records under the Documents tab"></picture><figcaption><p>A channel, a provider and an event ID pick one kind of event.</p></figcaption></figure>
 
-Every record has two parts:
+1. **Search query**: each `field = value` term compares the whole value and ignores letter case. `AND` keeps the records that match every term.
+2. **Documents** lists the matching records and their number.
+3. Select a record to see all its fields. The field names are the ones you use in the query.
 
-* The **envelope**: what the Indexer records about the record. You reach it through metadata fields, whose names start with `_` or `@`, such as `@timestamp`, `_index`, `_message`, `_severity`, `_source_id` and `_node_id`.
-* The **document**: the fields the pack parsed from the event, such as `winlog.event_id`, `actor.user.name` and `src_endpoint.ip`. Dots separate the levels of a path.
-
-{% code title="Windows Data View | a metadata field and a document field" %}
+{% code title="Windows Data View | services whose start type changed" %}
 ```strikeql
-_index = "windows" AND winlog.channel = "Security"
+winlog.channel = "System" AND metadata.product.name = "Service Control Manager" AND winlog.event_id = 7040
 ```
 {% endcode %}
 
-The **Windows** Data View already limits the search to the `windows` Index, so `_index = "windows"` changes nothing there. It matters when you search **All PolarStrike Data**, and in Detection Rules: the Windows pack installs each rule query with `_index = "windows" AND ...` when you keep the default Index. See [Fields](../reference/fields.md) for every metadata field.
+### Pair an event ID with its source
+
+Windows event IDs repeat across logs and programs. Event `1000` is an application crash from **Application Error**, but other programs write event `1000` to the Application log too. Name the channel and the provider with the event ID, as the Windows pack does:
+
+{% code title="Windows Data View | application crashes only" %}
+```strikeql
+winlog.channel = "Application" AND metadata.product.name = "Application Error" AND winlog.event_id = 1000
+```
+{% endcode %}
+
+`IN` matches any value of a list:
+
+{% code title="Windows Data View | PowerShell engines that started or stopped" %}
+```strikeql
+winlog.channel = "Windows PowerShell" AND winlog.event_id IN (400, 403)
+```
+{% endcode %}
+
+### Leave out what you do not want
+
+`NOT` removes the records that match the term after it. Use brackets when `NOT` applies to several terms.
+
+{% code title="Windows Data View | Application errors, without crashes and error reports" %}
+```strikeql
+winlog.channel = "Application" AND winlog.level IN (1, 2)
+  AND NOT metadata.product.name IN ("Application Error", "Windows Error Reporting")
+```
+{% endcode %}
+
+`winlog.level` holds the Windows level of the event: `1` is critical, `2` error, `3` warning and `4` information.
+
+## Match part of a value
+
+<figure><picture><source srcset="../.gitbook/assets/strikeql-patterns-wildcard-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-patterns-wildcard.webp" alt="Discover with a wildcard search for kernel providers, and the top values of the provider field that show each provider the wildcard matched"></picture><figcaption><p>A wildcard matches every provider whose name fits the pattern.</p></figcaption></figure>
+
+1. **Search query**: `*` in the quoted value matches any run of characters, so `"Microsoft-Windows-Kernel-*"` matches every kernel provider.
+2. The top values of `metadata.product.name` show which providers the pattern matched. Select a field under **Available fields** to see them.
+
+{% code title="Windows Data View | events from every kernel provider" %}
+```strikeql
+winlog.channel = "System" AND metadata.product.name = "Microsoft-Windows-Kernel-*"
+```
+{% endcode %}
+
+### Wildcards
+
+`*` matches any run of characters and `?` matches one character. They work in any quoted value used with `=`, `:` or `IN`. The pattern covers the whole value and ignores letter case.
+
+{% code title="Windows Data View | every PowerShell log" %}
+```strikeql
+winlog.channel IN ("Windows PowerShell", "Microsoft-Windows-PowerShell/*")
+```
+{% endcode %}
+
+{% hint style="warning" %}
+In any quoted StrikeQL value, `*` and `?` are always wildcards, and they cannot be escaped. A value that contains a real `*` or `?` still matches as a pattern. To match such a value exactly, use a regular expression, where `\*` and `\?` are literal.
+{% endhint %}
+
+A backslash starts an escape sequence in a quoted value, so write a Windows path separator as `\\`. See [Values and quoting](../reference/syntax/values-and-quoting.md).
+
+### Contains, starts with and ends with
+
+`field:"text"` matches when the value contains the text. `STARTSWITH`, `ENDSWITH` and `CONTAINS` say the same thing in words. All of them ignore letter case.
+
+{% code title="Windows Data View | PowerShell engines started by a script host" %}
+```strikeql
+winlog.channel = "Windows PowerShell" AND winlog.event_id = 400
+  AND winlog.event_data.HostApplication:"powershell.exe"
+```
+{% endcode %}
+
+{% code title="Windows Data View | System events from providers outside Windows" %}
+```strikeql
+winlog.channel = "System" AND NOT metadata.product.name STARTSWITH "Microsoft-Windows-"
+```
+{% endcode %}
+
+### Regular expressions
+
+`=~` matches a regular expression anywhere in the value, unless you anchor it with `^` and `$`. A regular expression is case-sensitive unless you add the `i` flag. `!~` keeps the values that do not match.
+
+{% code title="Windows Data View | script blocks that read processes or services" %}
+```strikeql
+winlog.channel = "Microsoft-Windows-PowerShell/Operational" AND winlog.event_id = 4104
+  AND winlog.event_data.ScriptBlockText =~ /get-(process|service)/i
+```
+{% endcode %}
+
+See [Operators](../reference/syntax/operators.md#regular-expressions) for the rules of the pattern.
+
+## Find records that have a field
+
+<figure><picture><source srcset="../.gitbook/assets/strikeql-patterns-exists-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-patterns-exists.webp" alt="The field list in Discover with the pointer on a field, showing the buttons that add the field as a column and filter on whether the field exists"></picture><figcaption><p>Point to a field to filter on whether records have it.</p></figcaption></figure>
+
+Point to a field under **Available fields**:
+
+1. **Filter where field exists** adds `field:*` to your query with `AND`, and runs the search again.
+2. **Filter where field is missing** adds the same term inside `NOT ( )`.
+3. **Add as column** shows the field as a column of the **Documents** table, without changing the query.
+
+{% code title="Windows Data View | records that carry PowerShell script text" %}
+```strikeql
+winlog.event_data.ScriptBlockText:*
+```
+{% endcode %}
+
+A field that a record does not have is missing, not empty. `NOT field:*` finds those records. See [Expressions](../reference/syntax/expressions.md#missing-values-and-three-valued-logic) for how missing values behave after the first `|`.
 
 ## Choose the operator
 
 | Pattern | Meaning | Example |
 | --- | --- | --- |
-| `field = value` | Whole value equals; text ignores case | `winlog.channel = "Security"` |
-| `field:value` | Text contains the value; numbers match exactly | `process.cmd_line:"-encodedcommand"` |
-| `field IN (a, b)` | Any of the listed values | `winlog.event_id IN (4625, 4771)` |
-| `field ENDSWITH "x"` | Text ends with the value; also `STARTSWITH`, `CONTAINS` | `process.file.path ENDSWITH "\\powershell.exe"` |
-| `field =~ /pattern/i` | Regular expression; `i` ignores case | `winlog.event_data.ScriptBlockText =~ /downloadstring/i` |
-| `field >= n`, `field:[a TO b]` | Number or time range | `logon_type_id:[2 TO 11]` |
-| `field:*` | The field exists | `winlog.event_data.TicketEncryptionType:*` |
-| `field:10.0.0.0/8` | Address in a CIDR block | `src_endpoint.ip:10.0.0.0/8` |
-| `NOT`, `AND`, `OR`, `( )` | Boolean logic | `NOT actor.user.name = "*$"` |
-| A bare word | Free text across the message and every field | `failed` |
+| `field = value` | The whole value equals; text ignores letter case | `winlog.channel = "System"` |
+| `field:value` | Text contains the value; numbers match exactly | `winlog.event_data.HostApplication:"powershell.exe"` |
+| `field IN (a, b)` | Any of the listed values | `winlog.event_id IN (400, 403)` |
+| `field STARTSWITH "x"` | Text starts with the value; also `ENDSWITH` and `CONTAINS` | `metadata.product.name STARTSWITH "Microsoft-Windows-"` |
+| `field =~ /pattern/i` | A regular expression; `i` ignores letter case | `winlog.event_data.ScriptBlockText =~ /get-process/i` |
+| `field >= n`, `field:[a TO b]` | A number or time range | `severity_id >= 4` |
+| `field:*` | The field exists | `winlog.event_data.ScriptBlockText:*` |
+| `field:10.0.0.0/8` | An address in a CIDR block | `winlog.event_data.RemoteAddresses:10.0.0.0/8` |
+| `NOT`, `AND`, `OR`, `( )` | Combine terms | `NOT metadata.product.name = "EventLog"` |
+| A bare word | Free text across the message and every field | `SecurityCenter` |
 
-See [Operators](../reference/syntax/operators.md) and [Values and quoting](../reference/syntax/values-and-quoting.md) for the full rules.
+A bare word searches `_message`, `_severity` and every field of the event. It reads more than any other term, so use it to explore, then replace it with a field term once you know which field holds the value. See [Keep queries fast](performance.md).
 
-## Match event IDs and channels
+Every record also has record fields that the Indexer writes, such as `_index`, `@timestamp` and `_message`. The **Windows** Data View already limits the search to the `windows` Index. `_index = "windows"` matters when you search several Indexes, and in Detection Rules: the Windows pack rules start with it. See [Fields](../reference/fields.md).
 
-Windows event IDs repeat across channels: event `1` is a process start in Sysmon and a time change in System. Pair every event ID with its channel, as the Windows pack does.
-
-{% code title="Windows Data View | process starts from Security auditing or Sysmon" %}
-```strikeql
-(winlog.channel = "Security" AND winlog.event_id = 4688)
-  OR (winlog.channel = "Microsoft-Windows-Sysmon/Operational" AND winlog.event_id = 1)
-```
-{% endcode %}
-
-The result lists process creation records from both sources. Both carry the normalized fields `process.file.path`, `process.cmd_line` and `process.parent_process.file.path`, so later clauses work on either.
-
-{% code title="Windows Data View | Microsoft Defender malware detections" %}
-```strikeql
-winlog.channel = "Microsoft-Windows-Windows Defender/Operational" AND winlog.event_id IN (1006, 1015, 1116)
-```
-{% endcode %}
-
-## Match accounts
-
-{% code title="Windows Data View | failed logons for the built-in Administrator account" %}
-```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625 AND actor.user.name = "Administrator"
-```
-{% endcode %}
-
-`=` ignores case, so this also matches `administrator`. To leave out the system accounts that every Windows host uses, match their well-known security identifiers:
-
-{% code title="Windows Data View | special-privilege logons by people" %}
-```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4672
-  AND NOT winlog.event_data.SubjectUserSid IN ("S-1-5-18", "S-1-5-19", "S-1-5-20")
-```
-{% endcode %}
-
-`S-1-5-18`, `S-1-5-19` and `S-1-5-20` are Local System, Local Service and Network Service.
-
-## Match addresses
-
-Use a CIDR block after `:` to match a range of IPv4 addresses. Quote an IPv6 block: `src_endpoint.ip:"2001:db8::/32"`.
-
-{% code title="Windows Data View | failed logons from outside the private address ranges" %}
-```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625
-  AND NOT src_endpoint.ip:10.0.0.0/8 AND NOT src_endpoint.ip:172.16.0.0/12
-  AND NOT src_endpoint.ip:192.168.0.0/16
-  AND NOT src_endpoint.ip IN ("-", "127.0.0.1", "::1")
-```
-{% endcode %}
-
-Windows writes `-` when a logon has no network source, so the last clause removes local logons as well as loopback addresses.
-
-## Use wildcards
-
-`*` matches any run of characters and `?` matches one character, inside any quoted value used with `=`, `:` or `IN`. The pattern covers the whole value and ignores case.
-
-{% code title="Windows Data View | PowerShell started with an encoded command" %}
-```strikeql
-((winlog.channel = "Security" AND winlog.event_id = 4688)
-  OR (winlog.channel = "Microsoft-Windows-Sysmon/Operational" AND winlog.event_id = 1))
-  AND process.file.path IN ("*\\powershell.exe", "*\\pwsh.exe")
-  AND process.cmd_line IN ("* -enc *", "*-encodedcommand*")
-```
-{% endcode %}
-
-{% hint style="warning" %}
-A wildcard has no escape. A value that contains `*` or `?` is always a pattern. A backslash starts an escape sequence in a quoted value, so write a Windows path separator as `\\`. A single `\` before a letter is error `SQL1007`.
-{% endhint %}
-
-## Use regular expressions
-
-A regular expression matches anywhere in the value unless you anchor it with `^` and `$`. Unlike `=`, it is case-sensitive unless you add the `i` flag.
-
-{% code title="Windows Data View | script blocks that decode or download code" %}
-```strikeql
-winlog.channel = "Microsoft-Windows-PowerShell/Operational" AND winlog.event_id = 4104
-  AND winlog.event_data.ScriptBlockText =~ /frombase64string|downloadstring/i
-```
-{% endcode %}
-
-The Windows pack matches script content with wildcard lists instead, such as `winlog.event_data.ScriptBlockText IN ("*DownloadString*", "*Net.WebClient*")`. Both forms work in a filter.
-
-## Exclude noise
-
-Exclusions keep results and alerts readable. These are the exclusions the Windows pack applies:
-
-{% code title="Windows Data View | RC4 service tickets, without machine and krbtgt accounts" %}
-```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4769
-  AND winlog.event_data.TicketEncryptionType = "0x17"
-  AND NOT service.name = "*$" AND NOT service.name = "krbtgt"
-```
-{% endcode %}
-
-* `NOT field = "*$"` removes computer accounts.
-* `NOT field IN ("-", "127.0.0.1", "::1")` removes local and loopback sources.
-* `NOT logon_type_id IN (0, 5)` removes system and service logons.
-
-## Search other sources
-
-{% tabs %}
-{% tab title="Linux auditd" %}
-{% code title="Linux auditd Data View | network tools started on Linux hosts" %}
-```strikeql
-audit.type = "EXECVE" AND process.name IN ("nc", "ncat", "socat", "nmap")
-```
-{% endcode %}
-{% endtab %}
-{% tab title="Cisco ASA" %}
-{% code title="Cisco ASA firewall Data View | denied and dropped traffic" %}
-```strikeql
-log_type = "traffic" AND disposition IN ("denied", "dropped")
-```
-{% endcode %}
-{% endtab %}
-{% tab title="BIND DNS" %}
-{% code title="BIND DNS Data View | lookups that returned NXDOMAIN" %}
-```strikeql
-dns.event = "query_failed" AND dns.rcode = "NXDOMAIN"
-```
-{% endcode %}
-{% endtab %}
-{% tab title="ISC DHCP" %}
-{% code title="ISC DHCP server Data View | DHCP discover messages" %}
-```strikeql
-dhcp.event = "discover"
-```
-{% endcode %}
-{% endtab %}
-{% endtabs %}
-
-## Use free text sparingly
-
-A bare word such as `failed` searches `_message`, `_severity` and every document field, and ignores case. It reads more fields than any other clause. Use it to explore, then replace it with a field clause once you know which field holds the value. See [Keep queries fast](performance.md).
+See [Operators](../reference/syntax/operators.md), [Boolean logic](../reference/syntax/boolean-logic.md) and [Values and quoting](../reference/syntax/values-and-quoting.md) for the full rules.
 
 ## Bound time in the query
 
-The time picker sets the window. `earliest=` and `latest=` at the start of the query narrow it further. The query runs over the overlap of both windows.
+The time range in **Discover** sets the window. `earliest=` and `latest=` at the start of the query narrow it further, and the query reads the overlap of both.
 
-{% code title="Windows Data View | account lockouts in the last 4 hours" %}
+{% code title="Windows Data View | System errors in the last 4 hours" %}
 ```strikeql
-earliest=now-4h winlog.channel = "Security" AND winlog.event_id = 4740
+earliest=now-4h winlog.channel = "System" AND winlog.level IN (1, 2)
 ```
 {% endcode %}
 
-Write relative times from `now`, such as `now-4h` or `now/d` for the start of today. `earliest=-4h` is error `SQL1010`.
+Write relative times from `now`, such as `now-4h`, or `now/d` for the start of today. `earliest=-4h` is refused. See [Time ranges](../reference/syntax/time-ranges.md).
+
+## If something goes wrong
+
+| You see | Why | What to do |
+| --- | --- | --- |
+| **No events match this search** | No record matches every term in the time range | Remove terms one at a time, or pick a longer time range |
+| A wildcard value matches too much | `*` and `?` in a quoted value are always wildcards | Use a regular expression with `\*` or `\?` for a literal character |
+| invalid escape in string | A single `\` before a letter, as in a Windows path | Double the backslash: `"\\"` |
+| An event ID matches events from other programs | Event IDs repeat across logs and providers | Add `winlog.channel` and `metadata.product.name` terms |
 
 ## Next steps
 
 * [Build tables and charts with pipelines](pipelines-in-practice.md)
 * [Write Detection Rule and hunting queries](detections-and-hunting.md)
-* [Search syntax](../reference/syntax/search.md)
+* [Search](../reference/syntax/search.md)
 * [Fields](../reference/fields.md)

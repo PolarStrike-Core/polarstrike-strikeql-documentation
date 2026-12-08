@@ -1,17 +1,17 @@
 ---
-description: "Compute running aggregates in row order with streamstats, with optional windows and current-row exclusion."
-tags: [StrikeQL, Commands, Aggregation]
+description: "Add running counts, sums and averages in row order with the StrikeQL streamstats command."
+tags: [StrikeQL, Commands, streamstats]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # streamstats
 
-`streamstats` walks the rows in their current order and adds running aggregates to each row. With `BY`, each group keeps its own running state. Sort the rows first so that "running" means what you intend.
+`streamstats` walks the rows in their current order and adds running aggregates to each row. With `BY`, each group keeps its own running values. Sort the rows first, so that "running" follows the order you mean.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the streamstats command" %}
 ```strikeql
 | streamstats [window=<n>] [current=<bool>] <aggregate> [AS <name>] [, ...] [BY <field> [, <field> ...]]
 ```
@@ -19,46 +19,46 @@ updatedAt: "2026-11-20"
 
 ## Arguments
 
-| Argument | Required | Default | Description |
+| Argument | Required | Default | What it does |
 | --- | --- | --- | --- |
-| `window=` | No | `0` | Number of trailing rows per group to aggregate; `0` means every earlier row |
-| `current=` | No | `true` | `false` excludes the current row from its own aggregate. Accepts `true`, `false`, `t`, `f`, `1`, `0`, `yes`, `no`. |
-| `<aggregate>` | Yes | | Any [aggregate function](../functions/aggregate.md) except `defagg` compound aggregates |
-| `AS <name>` | No | call text | Output column name |
-| `BY <fields>` | No | | Grouping fields |
+| `window=` | No | `0` | How many earlier rows of the group to include. `0` means every earlier row. |
+| `current=` | No | `true` | `false` leaves the row itself out of its own aggregate. Takes `true`, `false`, `t`, `f`, `1`, `0`, `yes` or `no`. |
+| `<aggregate>` | Yes | | Any [aggregate function](../functions/aggregate.md) except those you define with `defagg` |
+| `AS <name>` | No | The call | The name of the result column |
+| `BY <fields>` | No | | The fields to group by |
 
-Each option may appear once.
+Each option can appear once.
 
 ## Output
 
-The input rows in the same order, each with one added column per aggregate. Values computed by `streamstats` never feed later aggregates in the same stage.
+The same rows in the same order, each with one more column for each aggregate. A value that `streamstats` adds is never used by another aggregate in the same stage.
 
 ## Limits
 
-One `streamstats` stage may perform at most 16,777,216 aggregate evaluations (rows times window members); more is error `SQL5002`. Order requirement: input order.
+One `streamstats` stage can make at most 16,777,216 calculations, which is the rows times the window size. More is refused as over a limit.
 
 ## Examples
 
-{% code title="Windows Data View | running count of failed logons per account" %}
+{% code title="Windows Data View | number each service change in time order" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625
+winlog.channel = "System" AND winlog.event_id = 7040
 | sort @timestamp
-| streamstats count AS failures_so_far by actor.user.name
-| where failures_so_far = 10
-| fields @timestamp, actor.user.name, src_endpoint.ip, failures_so_far
+| streamstats count AS change_number by winlog.event_data.param1
+| fields @timestamp, winlog.event_data.param1, winlog.event_data.param3, change_number
 ```
 {% endcode %}
 
-{% code title="Cisco ASA firewall Data View | moving sum of bytes over the previous five teardowns" %}
+{% code title="Metrics Data View | CPU readings above the average of the five before them" %}
 ```strikeql
-asa.message_id IN (302014, 302016)
+data_stream = "polarstrike.node.metrics"
 | sort @timestamp
-| streamstats window=5 current=false sum(traffic.bytes) AS previous_five_bytes by src_endpoint.ip
-| where traffic.bytes > previous_five_bytes
+| streamstats window=5 current=false avg(host.cpu_percent) AS previous_five by instance
+| where host.cpu_percent > previous_five * 2
+| fields @timestamp, instance, host.cpu_percent, previous_five
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [eventstats](eventstats.md)
 * [delta and autoregress](delta-and-autoregress.md)

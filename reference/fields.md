@@ -1,111 +1,128 @@
 ---
-description: "Tell metadata fields from document fields, write field paths correctly, and know which fields the shipped packs produce."
+description: "Tell record fields from document fields, write field paths correctly, and know which fields Atlas and the Windows pack produce."
 tags: [StrikeQL, Fields, Reference]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # Fields
 
-Every field reference in StrikeQL resolves to one of two namespaces:
+Every field name in a query means one of two things. A **record field** is something the Indexer keeps for every record, such as its time or its Index. A **document field** is a value from the event itself, as the pack or source wrote it.
 
-| Namespace | Syntax | Source |
+| Kind | How it is written | Where it comes from |
 | --- | --- | --- |
-| Metadata | One identifier that starts with `_` or `@`: `_index`, `@timestamp` | The record envelope, as the Index model binds it |
-| Document | A path: `winlog.event_id`, `mitre.techniques[0]`, or a quoted identifier: `'kb_id'` | The JSON document the pack or source produced |
+| Record field | One name that starts with `_` or `@`: `_index`, `@timestamp` | The Indexer, for every record |
+| Document field | A path such as `winlog.event_id` or `collector.inputs[0]`, or a name in single quotes such as `'event.original'` | The event, as the pack or source parsed it |
 
-The Index model decides which metadata names exist and what they mean. A metadata name the model does not declare is error `SQL2013`.
+**Discover** lists the fields of the selected Data View under **Available fields**, and the editor suggests them as you type. See [Write queries in the editor](../guides/query-editor.md).
 
-## Metadata fields of Atlas Indexes
+## Record fields of Atlas Indexes
 
-Atlas binds its Indexes (`main`, `internal`, `metrics`, `audit`, `alerts`, `security`, every pack Index such as `windows`, and the Forecast Indexes) to the `telemetry` model. That model declares these fields:
+Every Atlas Index (`main`, `internal`, `metrics`, `audit`, `alerts`, `security`, every pack Index such as `windows`, and the Forecast Indexes) has these record fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `@timestamp` | timestamp | Event time of the record; the primary time field for time ranges, `timechart`, `earliest()` and `latest()` |
-| `_ingest_at` | timestamp | Time the Indexer accepted the record |
-| `_index` | string | Index that holds the record |
-| `_message` | string | Message text of the record; searched by free text |
-| `_severity` | string | Severity of the record; searched by free text |
-| `_source_type` | string | Kind of sender: `node`, `control_plane`, `indexer`, `gateway`, `engine`, `ingestor`, `collector` or `document` |
-| `_source_id` | string | Identifier of the sender |
-| `_node_id` | string | Node that sent the record, when a Node sent it |
-| `_node_role` | string | Role of that Node, such as `collector` or `gateway` |
-| `_realm_id` | string | Realm that owns the record |
-| `_record_id` | string | Unique identifier of the stored record |
-| `_document_key` | string | Key of a versioned document |
-| `_document_revision` | int | Revision number of a versioned document |
-| `_document_operation_id` | string | Operation that wrote the revision |
-| `_document_created_at` | timestamp | Creation time of a versioned document |
-| `_document_modified_at` | timestamp | Last modification time of a versioned document |
-| `_document_version_sha256` | string | Digest of the stored revision |
+| `@timestamp` | Time | When the event happened. The time picker, `timechart`, `earliest()` and `latest()` use it. |
+| `_ingest_at` | Time | When the Indexer accepted the record |
+| `_index` | Text | The Index that holds the record |
+| `_message` | Text | The message of the record. Free text searches it. |
+| `_severity` | Text | The severity of the record. Free text searches it. |
+| `_source_type` | Text | What kind of sender wrote the record, such as `node`, `control_plane`, `indexer` or `collector` |
+| `_source_id` | Text | Which sender wrote the record |
+| `_node_id` | Text | The Node that sent the record, when a Node sent it |
+| `_node_role` | Text | That Node's role, such as `collector` or `gateway` |
+| `_realm_id` | Text | The realm that owns the record |
+| `_record_id` | Text | The unique identity of the stored record |
+| `_document_key`, `_document_revision`, `_document_operation_id`, `_document_created_at`, `_document_modified_at`, `_document_version_sha256` | Text, number and time | The key, revision and history of a record that is stored in versions |
 
-Indexes without a model binding use the `document` model. It declares the same fields except `@timestamp`, and its primary time field is `_ingest_at`.
+An Index outside Atlas has the same record fields except `@timestamp`, and its time range uses `_ingest_at`. A record field that an Index does not have is refused.
 
-{% code title="Internal Telemetry Data View | error records by sender role" %}
+{% code title="Everything Data View | records per Index and sender type" %}
 ```strikeql
-_severity = "error" | stats count by _source_type, _node_role | sort -count
+*
+| stats count by _index, _source_type
+| sort -count
 ```
 {% endcode %}
 
-## Generated columns
+## Columns that commands create
 
-Some commands create columns that are not stored fields:
+Some commands create columns that are not stored in the record:
 
 | Column | Created by |
 | --- | --- |
-| `_time` | `timechart` (bucket start), `makeresults`, `transaction` and `sequence` (start time) |
+| `_time` | `timechart` (start of each time bucket), `makeresults`, `transaction` and `sequence` (start time) |
 | `count`, `percent` | `top`, `rare` |
 | `duration`, `eventcount` | `transaction` |
 | `duration`, `stages` | `sequence` |
 | `score`, `vector_score`, `vector_rank`, `keyword_rank` | `retrieve` |
 | `country_iso`, `country_a2`, `country_name` | `iplocation` |
 
-`_time` is not a metadata field of any Index. Filter on `@timestamp` or `_ingest_at` instead.
+`_time` is not a record field. Filter on `@timestamp` or `_ingest_at` instead.
 
 ## Document field paths
 
-An unquoted document reference follows a strict path grammar:
+A document field without quotes follows these rules:
 
-| Step | Syntax | Example |
+| Step | How it is written | Example |
 | --- | --- | --- |
 | First key | A letter or `_`, then letters, digits or `_` | `winlog` |
-| Child key | `.` and a key | `winlog.event_data.SubStatus` |
-| Array element | `[n]`, zero-based | `mitre.techniques[0]` |
-| Every array element | `[*]` or `.*` | `mitre.techniques[*]` |
-| Quoted child key | `['key']` | `winlog.user_data['Param1']` |
+| Child key | `.` and a key | `winlog.event_data.param1` |
+| List item | `[n]`, counted from 0 | `collector.inputs[0]` |
+| Every list item | `[*]` or `.*` | `collector.inputs[*].kind` |
+| Child key in quotes | `['key']` | `winlog.event_data['Product Name']` |
 
-A name outside this grammar, such as one containing `-` or a space, is error `SQL1019` unless you write it as a quoted identifier. A quoted identifier on its own names one top-level key exactly, so `'a.b'` is the key `a.b` and never a path. See [Values and quoting](syntax/values-and-quoting.md#quoted-identifiers).
+A name that breaks these rules, such as one with `-` or a space, needs single quotes. A name in single quotes on its own is one top-level key, never a path: `'a.b'` is the key `a.b`. See [Values and quoting](syntax/values-and-quoting.md#quoted-field-names).
 
-## Fields the shipped packs produce
-
-Packs normalize events onto shared names and keep source-specific detail under a source namespace. These are real fields from the pack field contracts:
-
-| Pack and Index | Shared fields | Source namespace |
-| --- | --- | --- |
-| Windows, `windows` | `device.hostname`, `actor.user.name`, `actor.user.domain`, `src_endpoint.ip`, `dst_endpoint.port`, `process.file.path`, `process.cmd_line`, `process.parent_process.file.path`, `logon_type_id`, `service.name`, `registry.path`, `file.hashes`, `threat.name` | `winlog.*`: `winlog.channel`, `winlog.event_id`, `winlog.event_data.SubStatus`, `winlog.event_data.TargetSid`, `winlog.event_data.ScriptBlockText` |
-| Linux auditd, `auditd` | `device.hostname`, `actor.user.name`, `process.file.path`, `process.cmd_line`, `process.pid`, `src_endpoint.ip`, `disposition` | `audit.*`: `audit.type`, `audit.key`, `audit.syscall_name`, `audit.exe`, `audit.auid` |
-| Linux SSH authentication, `linux_auth` | `device.hostname`, `actor.user.name`, `src_endpoint.ip`, `src_endpoint.port`, `auth_method`, `disposition` | `ssh.*`: `ssh.event`, `ssh.invalid_user`, `ssh.key_fingerprint`, `ssh.disconnect_reason` |
-| Linux sudo, `linux_sudo` | `device.hostname`, `actor.user.name`, `process.cmd_line`, `disposition` | `sudo.*`: `sudo.event`, `sudo.target_user`, `sudo.tty`, `sudo.incorrect_attempts` |
-| Cisco ASA firewall, `cisco_asa` | `device.hostname`, `src_endpoint.ip`, `dst_endpoint.ip`, `dst_endpoint.port`, `network.protocol`, `traffic.bytes`, `disposition`, `rule.name` | `asa.*`: `asa.message_id`, `asa.acl`, `asa.teardown_reason`, `asa.vpn_group` |
-
-Every pack also writes `ingested_via` (the pack identifier, for example `windows-security-ingest`), `input`, `source` and `event.original` (the raw event).
-
-{% code title="Everything Data View | records per pack" %}
+{% code title="Windows Data View | a key with spaces, written as a quoted child key" %}
 ```strikeql
-_exists_:ingested_via | stats count by ingested_via | sort -count
+winlog.channel = "Microsoft-Windows-Windows Defender/Operational"
+| stats count by winlog.event_data['Product Name'], winlog.event_id
+```
+{% endcode %}
+
+## Fields of the Windows pack
+
+The Windows pack writes shared names that read the same across event types, and keeps the event's own data under `winlog`:
+
+| Group | Fields |
+| --- | --- |
+| Event identity | `winlog.channel`, `winlog.event_id`, `winlog.level`, `winlog.record_id`, `winlog.time_created`, `metadata.product.name` (the event provider) |
+| Event data | `winlog.event_data.*`, such as `winlog.event_data.ScriptBlockText`, `winlog.event_data.param1`, `winlog.event_data.url`; `winlog.user_data.*` |
+| Host and account | `device.hostname`, `actor.user.name`, `winlog.security_user_id` |
+| Programs and services | `application.name`, `application.version`, `application.faulting_module`, `application.exception_code`, `process.file.path`, `process.cmd_line`, `service.name`, `service.image_path`, `service.start_type` |
+| Software and threats | `package.name`, `package.version`, `threat.name`, `threat.severity`, `threat.category` |
+| Raw event | `event.original`, the event as Windows wrote it |
+
+The Windows pack also adds lookup columns, such as `event_name`, to every pipeline on its Index. See [lookup](commands/lookup.md#automatic-lookups).
+
+## Fields of the PolarStrike components
+
+Atlas Essentials Data Views hold records that the PolarStrike components write about themselves. `data_stream` tells them apart:
+
+| `data_stream` | Index | Useful fields |
+| --- | --- | --- |
+| `polarstrike.node.metrics` | `metrics` | `instance`, `host.cpu_percent`, `host.memory_percent`, `host.disk_bytes`, `host.disk_total_bytes`, `pipeline.telemetry_buffered`, `collector.inputs[*].kind` |
+| `polarstrike.indexer.metrics` | `metrics` | `instance`, `host.disk_bytes`, `storage.index_count`, `ingest.records_total`, `query.duration_max_ms`, `query.slow_total` |
+| `polarstrike.audit.events` | `audit` | `event.action`, `event.outcome`, `resource.id` |
+
+{% code title="Metrics Data View | records per data_stream" %}
+```strikeql
+*
+| stats count by data_stream
+| sort -count
 ```
 {% endcode %}
 
 ## Field aliases
 
-An operator can configure field aliases for the Indexers: a canonical name that also matches a list of variant paths. When a document field is missing from a record, the Indexer tries its variants in order. Aliases apply to unquoted document fields only, never to metadata fields or quoted identifiers. No aliases are configured by default.
+An operator can give the Indexers field aliases: one name that also matches a list of other paths. When a record lacks the field, the Indexer tries the other paths in order. Aliases apply only to document fields without quotes. No aliases exist by default.
 
-## Field-level security
+## Hidden fields
 
-Field-level security can hide fields from a role. A query that references a field your role cannot read is error `SQL4007`.
+Your role can hide fields from you. A query that names a field your role cannot read is refused with a message that the field is restricted.
 
-## Related
+## Next steps
 
 * [Values and quoting](syntax/values-and-quoting.md)
 * [Data types](data-types.md)

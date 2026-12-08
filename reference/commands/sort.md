@@ -1,17 +1,17 @@
 ---
-description: "Order rows by one or more columns with sort, with direction and null placement per key."
-tags: [StrikeQL, Commands, Shaping]
+description: "Put rows in order by one or more columns, and choose where empty values go, with the StrikeQL sort command."
+tags: [StrikeQL, Commands, sort]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # sort
 
-`sort` orders the rows by one or more keys. Each key has a direction and an optional null placement.
+`sort` puts the rows in order by one or more keys. Each key has a direction, and you can choose where its empty values go.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the sort command" %}
 ```strikeql
 | sort [+|-]<field> [ASC|DESC] [NULLS_FIRST|NULLS_LAST] [, ...]
 ```
@@ -19,39 +19,41 @@ updatedAt: "2026-11-20"
 
 ## Arguments
 
-| Part | Default | Description |
+| Part | Default | What it does |
 | --- | --- | --- |
-| `<field>` | | Sort key. Keys are separated by commas or spaces. A key listed twice is an error. |
-| `-` prefix or `DESC` | ascending | Descending order. Use either the prefix or the keyword, not both. |
-| `+` prefix or `ASC` | ascending | Ascending order |
-| `NULLS_FIRST`, `NULLS_LAST` | see below | Null placement for this key |
+| `<field>` | | A key to sort by. Separate keys with commas or spaces. A key listed twice is refused. |
+| `-` before the field, or `DESC` after it | Up | Sorts down, largest first. Use the sign or the word, not both. |
+| `+` before the field, or `ASC` after it | Up | Sorts up, smallest first |
+| `NULLS_FIRST`, `NULLS_LAST` | See below | Where empty values of this key go |
 
-A modifier before any field, or a duplicated modifier, is an error.
+A word such as `DESC` before any field, or used twice for one key, is refused.
 
-## Ordering rules
+## How rows are ordered
 
-* Numbers compare by value, timestamps by instant, strings by code point.
-* Without a null modifier, nulls come last in ascending order and first in descending order.
-* Rows with equal keys keep their relative order.
-* Execution profile: global coordinator stage.
+* Numbers compare by value, times by moment, and text character by character.
+* Without `NULLS_FIRST` or `NULLS_LAST`, empty values come last when sorting up and first when sorting down.
+* Rows with equal keys keep the order they had.
 
 ## Examples
 
-{% code title="Cisco ASA firewall Data View | busiest sources first" %}
+{% code title="Windows Data View | the busiest channels first" %}
 ```strikeql
-log_type = "traffic" | stats sum(traffic.bytes) AS bytes by src_endpoint.ip | sort -bytes | head 20
+*
+| stats count AS events by winlog.channel
+| sort -events
+| head 10
 ```
 {% endcode %}
 
-{% code title="Windows Data View | several keys with explicit null placement" %}
+{% code title="Windows Data View | several keys, with empty values last" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4624
-| stats count AS logons by device.hostname, src_endpoint.ip
-| sort device.hostname ASC, logons DESC NULLS_LAST
+winlog.channel = "Application"
+| stats count AS events by device.hostname, application.name
+| sort device.hostname ASC, events DESC NULLS_LAST
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [head and tail](head-and-tail.md)
 * [Data types](../data-types.md#null)

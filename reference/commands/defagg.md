@@ -1,52 +1,51 @@
 ---
-description: "Define a compound aggregate that stays exact across Indexers with defagg, and use it in stats."
-tags: [StrikeQL, Commands, Definitions, Aggregation]
+description: "Define your own exact aggregate for stats from sums, counts, minimums and maximums with the StrikeQL defagg command."
+tags: [StrikeQL, Commands, defagg]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # defagg
 
-`defagg` defines a compound aggregate: arithmetic over `sum`, `count`, `min` and `max` of its parameters. Because those parts merge exactly across Indexers, the compound result is computed after the merge and is exact no matter how many Indexers hold the data. Use the definition in a later `stats` stage.
+`defagg` defines your own aggregate as a calculation on `sum`, `count`, `min` and `max` of its parameters. Each Indexer works out those parts exactly, and the calculation runs after the parts are combined. The result is exact however many Indexers hold the data. Use the definition in a later `stats` stage.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the defagg command" %}
 ```strikeql
-| defagg <name>(<parameter>[, <parameter> ...]) = <arithmetic over sum(), count(), min(), max() of the parameters>
+| defagg <name>(<parameter>[, <parameter> ...]) = <calculation on sum(), count(), min() and max() of the parameters>
 ```
 {% endcode %}
 
 ## Rules
 
-* The body may combine `sum`, `count`, `min` and `max` of its parameters with arithmetic. Any other aggregate or field is an error (`SQL2105` for an undeclared field).
-* The name cannot be a built-in function (`SQL2101`), and parameters must be unique (`SQL2102`).
-* A compound aggregate works only in `stats`. In `eventstats`, `streamstats`, `timechart` and `chart` it is an error.
-* In `stats`, call it with field names as arguments and an optional `AS` name. Its hidden component columns, named `__psagg_<n>`, never appear in the result.
-* Execution profile: compile time.
+* The body can combine `sum`, `count`, `min` and `max` of its parameters with arithmetic. Any other aggregate or field is refused.
+* The name cannot be the name of a built-in function, and each parameter name is used once.
+* Your aggregate works only in `stats`. In `eventstats`, `streamstats`, `timechart` and `chart` it is refused.
+* In `stats`, call it with field names as arguments, and an optional `AS` name.
 
 ## Examples
 
-{% code title="Windows Data View | exact failure rate per host" %}
+{% code title="Windows Data View | the exact share of error events per channel" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id IN (4624, 4625)
-| eval failed = if(winlog.event_id = "4625", 1, 0), succeeded = if(winlog.event_id = "4624", 1, 0)
-| defagg failure_rate(bad, good) = sum(bad) / (sum(bad) + sum(good))
-| stats failure_rate(failed, succeeded) AS failure_rate, count AS logons by device.hostname
-| sort -failure_rate
+winlog.channel IN ("System", "Application")
+| eval is_error = if(winlog.level = "2", 1, 0), one = 1
+| defagg share(part, all) = sum(part) / sum(all)
+| stats share(is_error, one) AS error_share, count AS events by winlog.channel
+| sort -error_share
 ```
 {% endcode %}
 
-{% code title="Cisco ASA firewall Data View | spread of connection sizes per port" %}
+{% code title="Metrics Data View | the spread of CPU readings per Node" %}
 ```strikeql
-asa.message_id IN (302014, 302016)
-| defagg size_spread(b) = max(b) - min(b)
-| stats size_spread(traffic.bytes) AS spread, count AS connections by dst_endpoint.port
-| where connections >= 100
+data_stream = "polarstrike.node.metrics"
+| defagg spread(v) = max(v) - min(v)
+| stats spread(host.cpu_percent) AS cpu_spread, count AS readings by instance
+| sort -cpu_spread
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [stats](stats.md)
 * [let](let.md)

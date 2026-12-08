@@ -1,17 +1,17 @@
 ---
-description: "Split text into columns by literal delimiters with dissect, the fastest search-time extraction."
-tags: [StrikeQL, Commands, Extraction]
+description: "Split text into columns by the fixed text between values, with the StrikeQL dissect command."
+tags: [StrikeQL, Commands, dissect, Extraction]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # dissect
 
-`dissect` splits a text field on the literal text between `%{name}` placeholders. It uses no regular expressions, which makes it the cheapest extraction when the format is fixed. It shares its compiler with the ingest pipelines.
+`dissect` splits a text field on the fixed text between `%{name}` placeholders. It uses no regular expression, so it is the cheapest way to pull values out of text whose layout never changes. Ingest pipelines use the same templates.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the dissect command" %}
 ```strikeql
 | dissect [field=<field>] "<template>"
 ```
@@ -19,38 +19,50 @@ updatedAt: "2026-11-20"
 
 ## Arguments
 
-| Argument | Required | Default | Description |
-| --- | --- | --- | --- |
-| `field=` | No | `_message` | The input field. At most one option. |
-| template | Yes | | One quoted template, last on the stage. `%{name}` captures text up to the next literal delimiter, `%{}` skips text, and the last placeholder takes the rest of the input. A template without a named placeholder is an error. |
+| Argument | Required | What it does |
+| --- | --- | --- |
+| `field=<field>` | No | The text to read. `_message` by default. It is the only option. |
+| The template | Yes | One quoted template, last in the stage. It needs at least one named placeholder. |
+
+In the template:
+
+| You write | It means |
+| --- | --- |
+| `%{column}` | Keep the text up to the next fixed text in `column` |
+| `%{}` | Skip the text up to the next fixed text |
+| Any other text | Fixed text that must appear, in this order |
 
 ## Behavior
 
-* Captured values are strings.
-* Rows that do not fit the template keep null in the capture columns.
-* Execution profile: distributed per row.
+* The template matches from the start of the text: fixed text before the first placeholder must be exactly the start of the value.
+* Each placeholder takes the text up to the first place where the next fixed text appears. The last placeholder, or one followed directly by another, takes the rest of the text.
+* A row whose text does not fit the template keeps its columns as they were. A new column stays empty in that row.
+* Captured values are text.
+* `dissect` runs on each Indexer, row by row.
 
 ## Examples
 
-{% code title="Linux auditd Data View | record type and audit stamp" %}
+{% code title="Windows Data View | how PowerShell engines changed state" %}
 ```strikeql
-audit.type = "EXECVE"
-| dissect field=_message "type=%{record_type} msg=audit(%{audit_stamp}): %{}"
-| stats count by record_type
+winlog.channel = "Windows PowerShell" AND winlog.event_id IN (400, 403)
+| eval states = trim(replace(winlog.event_data.param3, "\s+", " "))
+| dissect field=states "NewEngineState=%{new_state} PreviousEngineState=%{previous_state} %{}"
+| stats count AS changes by previous_state, new_state
 ```
 {% endcode %}
 
-{% code title="Linux auditd Data View | split the audit stamp into time and serial" %}
+The `eval` stage turns every run of spaces, tabs and line breaks into one space, so the fixed text in the template matches.
+
+{% code title="Windows Data View | the provider name, read from the start of the raw event" %}
 ```strikeql
-audit.type = "SYSCALL"
-| dissect field=_message "type=%{} msg=audit(%{audit_epoch}:%{audit_serial}): %{}"
-| eval audit_time = totimestamp(tonumber(audit_epoch))
-| fields audit_time, audit_serial, device.hostname
+winlog.channel = "Windows PowerShell"
+| dissect field=event.original "<Event %{}<Provider Name='%{provider}'%{}"
+| stats count by provider
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [grok](grok.md)
 * [rex](rex.md)
-* [extract and kv](extract.md)
+* [extract](extract.md)

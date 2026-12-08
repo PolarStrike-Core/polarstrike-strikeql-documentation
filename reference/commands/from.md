@@ -1,17 +1,17 @@
 ---
-description: "Name the Indexes a query reads with the from source head and its alias search."
-tags: [StrikeQL, Commands, Sources]
+description: "Name the Indexes and Data Views a StrikeQL query reads with from, or its other name search."
+tags: [StrikeQL, Commands, from, search]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # from and search
 
-`from` names the Indexes a query reads, at the start of stage 0. `search` is an alias with the same behavior. The source head narrows the scope that the Data View or the product already sent; it cannot widen it.
+`from` names the Indexes a query reads, at the start of the first stage. `search` is another name for it and works the same way. `from` can only narrow what the Data View or the product already allows. It never widens it.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the from and search commands" %}
 ```strikeql
 from index=<name> [, index=<name> ...] [view=<name> ...] [earliest=<time>] [latest=<time>] [<filter>]
 ```
@@ -19,46 +19,49 @@ from index=<name> [, index=<name> ...] [view=<name> ...] [earliest=<time>] [late
 
 ## Arguments
 
-| Argument | Required | Description |
+| Argument | Required | What it does |
 | --- | --- | --- |
-| `index=<name>` | No, repeatable | A concrete Index name. Each name must be inside the request scope (`SQL4006`) and must be a valid Index name, not a pattern (`SQL2006`). |
-| `view=<name>` | No, repeatable | A Data View name. The Control Plane replaces it with the Data View's Indexes before execution. |
-| `earliest=`, `latest=` | No | Time bounds. See [Time ranges](../syntax/time-ranges.md). |
-| `<filter>` | No | The stage 0 filter. Empty means every record. |
+| `index=<name>` | No, can repeat | One Index by its exact name. The Index must be one the search is allowed to read, and the name cannot be a pattern. |
+| `view=<name>` | No, can repeat | A Data View by name. The Control Plane puts the Data View's Indexes in its place before the search runs. |
+| `earliest=`, `latest=` | No | The time range. See [Time ranges](../syntax/time-ranges.md). |
+| `<filter>` | No | The search terms of the first stage. Leaving it out reads every record. |
 
-Selectors are separated by spaces or commas. A selector may appear only once. The filter starts at the first argument that is not an `index=` or `view=` selector.
+Separate the selectors with spaces or commas. Each selector can appear once. The filter starts at the first word that is not an `index=` or `view=` selector.
 
 ## Rules
 
-* Legal only as the first stage of a query or of a subsearch (`SQL1017` elsewhere).
-* Execution profile: distributed source. Order: establishes the input order.
+* `from` can only start a query or a subsearch. Anywhere else it is refused.
+* An Index outside what the search may read is refused with a message that names it.
 
 ## Examples
 
-{% code title="Everything Data View | Windows Security events only" %}
+{% code title="Everything Data View | service events from the windows Index only" %}
 ```strikeql
-from index=windows winlog.channel = "Security" AND winlog.event_id IN (4624, 4625)
+from index=windows winlog.channel = "System" AND winlog.event_id IN (7036, 7040)
 | stats count by winlog.event_id
 ```
 {% endcode %}
 
-{% code title="Everything Data View | two pack Indexes with their own time bound" %}
+{% code title="Everything Data View | two Indexes with their own time range" %}
 ```strikeql
-search index=linux_auth, index=linux_sudo earliest=now-24h *
-| stats count by _index, device.hostname
+search index=metrics, index=audit earliest=now-24h *
+| stats count by _index, data_stream
 | sort -count
 ```
 {% endcode %}
 
-{% code title="Everything Data View | source head in an append subsearch" %}
+{% code title="Everything Data View | a from in a subsearch" %}
 ```strikeql
-from index=linux_auth ssh.event = "accepted"
-| stats count AS ssh_logons by actor.user.name
-| append [ from index=windows winlog.channel = "Security" AND winlog.event_id = 4624 AND logon_type_id = 10 | stats count AS rdp_logons by actor.user.name ]
+from index=metrics data_stream = "polarstrike.node.metrics"
+| stats count AS node_samples
+| appendcols [
+    from index=audit *
+    | stats count AS audit_events
+  ]
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [Sources](../syntax/sources.md)
 * [Time ranges](../syntax/time-ranges.md)

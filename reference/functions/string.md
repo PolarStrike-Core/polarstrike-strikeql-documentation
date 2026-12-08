@@ -1,64 +1,68 @@
 ---
-description: "Transform and inspect text in StrikeQL with lower, upper, trim, substr, len, replace, split, strcat and the URL and Base64 codecs."
+description: "Change and inspect text in StrikeQL with lower, upper, trim, substr, len, replace, split, strcat and the URL and Base64 functions."
 tags: [StrikeQL, Functions, String]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # String functions
 
-String functions accept any value and work on its text form. They count and slice by Unicode characters, not bytes. A result longer than 8 MiB is null.
+String functions accept any value and work on its text. They count and cut by characters, not bytes. A result longer than 8 MiB is null.
 
 ## Reference
 
-| Signature | Returns | Description | Example |
+| Signature | Returns | What it does | Example |
 | --- | --- | --- | --- |
-| `lower(value: any)` | string | Lowercase | `lower(actor.user.name)` |
-| `upper(value: any)` | string | Uppercase | `upper(device.hostname)` |
-| `trim(value: any)` | string | Remove leading and trailing whitespace | `trim(winlog.event_data.SubjectUserName)` |
-| `ltrim(value: any)` | string | Remove leading whitespace | `ltrim(process.cmd_line)` |
-| `rtrim(value: any)` | string | Remove trailing whitespace | `rtrim(process.cmd_line)` |
-| `substr(value: any, start: int, length?: int)` | string | Characters from `start`, which is 1-based; a negative `start` counts from the end. Without `length`, to the end. | `substr(winlog.event_data.TargetSid, 1, 8)` |
-| `len(value: any)` | int | Number of characters | `len(dns.question.name)` |
-| `replace(value: any, pattern: string, replacement: string)` | string | Replace every regular expression match. The replacement can refer to capture groups as `$1` or `${name}`. An invalid pattern gives null. | `replace(actor.user.name, "^.*\\\\", "")` |
-| `split(value: any, delimiter: string)` | `array<string>` | Split on the literal delimiter into a multivalue | `split(winlog.event_data.LocalPorts, ",")` |
-| `strcat(value: any, ...)` | string | Concatenate the text of all arguments | `strcat(actor.user.domain, "\\", actor.user.name)` |
-| `urlencode(value: any)` | string | Percent-encode every byte except letters, digits and `- _ . ~` | `urlencode(dns.question.name)` |
-| `urldecode(value: any)` | string | Decode percent-encoding; invalid input gives null | `urldecode(process.cmd_line)` |
-| `base64encode(value: any)` | string | Standard Base64 of the UTF-8 text | `base64encode(actor.user.name)` |
-| `base64decode(value: any)` | string | Decode standard Base64 to UTF-8 text; invalid Base64 or non-UTF-8 output gives null | `base64decode(encoded)` |
+| `lower(value: any)` | string | The text in lowercase | `lower(application.name)` |
+| `upper(value: any)` | string | The text in uppercase | `upper(device.hostname)` |
+| `trim(value: any)` | string | Removes spaces, tabs and line breaks at both ends | `trim(winlog.event_data.ScriptBlockText)` |
+| `ltrim(value: any)` | string | Removes them at the start | `ltrim(process.cmd_line)` |
+| `rtrim(value: any)` | string | Removes them at the end | `rtrim(process.cmd_line)` |
+| `substr(value: any, start: int, length?: int)` | string | The characters from `start`, counted from 1. A negative `start` counts from the end. Without `length`, up to the end. | `substr(winlog.event_data.ScriptBlockText, 1, 80)` |
+| `len(value: any)` | int | The number of characters | `len(winlog.event_data.ScriptBlockText)` |
+| `replace(value: any, pattern: string, replacement: string)` | string | Replaces every match of a regular expression. The replacement can use a captured group as `$1` or `${name}`. An invalid pattern gives null. | `replace(winlog.event_data.ApplicationPath, "^.*\\\\", "")` |
+| `split(value: any, delimiter: string)` | `array<string>` | Splits the text at each copy of the delimiter, taken as plain text, into a multivalue | `split(winlog.event_data.LocalPorts, ",")` |
+| `strcat(value: any, ...)` | string | Joins the text of all arguments | `strcat(winlog.channel, ":", winlog.event_id)` |
+| `urlencode(value: any)` | string | Percent-encodes every byte except letters, digits and `- _ . ~` | `urlencode(winlog.event_data.url)` |
+| `urldecode(value: any)` | string | Decodes percent-encoding. Invalid input gives null. | `urldecode(winlog.event_data.url)` |
+| `base64encode(value: any)` | string | The standard Base64 form of the text | `base64encode(application.name)` |
+| `base64decode(value: any)` | string | Decodes standard Base64 into text. Text that is not Base64, or that does not decode to UTF-8 text, gives null. | `base64decode(encoded)` |
+
+{% hint style="info" %}
+In a quoted pattern, a backslash needs a second backslash, so `\\\\` in the query is one backslash in the regular expression, which matches one backslash in the value. See [Values and quoting](../syntax/values-and-quoting.md#windows-paths).
+{% endhint %}
 
 ## Examples
 
-{% code title="Windows Data View | account names without a domain prefix" %}
+{% code title="Windows Data View | program names from firewall paths" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4625
-| eval account = lower(replace(actor.user.name, "^.*\\\\", ""))
-| stats count by account
+winlog.channel = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall" AND isnotnull(winlog.event_data.ApplicationPath)
+| eval program = lower(replace(winlog.event_data.ApplicationPath, "^.*\\\\", ""))
+| stats count by program
+| sort -count
+| head 10
 ```
 {% endcode %}
 
-{% code title="Windows Data View | decode the payload of an encoded PowerShell command" %}
+{% code title="Windows Data View | the longest PowerShell script blocks" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-Sysmon/Operational" AND winlog.event_id = 1 AND process.cmd_line CONTAINS " -enc "
-| rex field=process.cmd_line "-enc (?<encoded>[A-Za-z0-9+/=]+)"
-| eval decoded = base64decode(encoded)
-| fields @timestamp, device.hostname, encoded, decoded
+winlog.channel = "Microsoft-Windows-PowerShell/Operational" AND winlog.event_id = 4104
+| eval block_length = len(winlog.event_data.ScriptBlockText), first_line = substr(winlog.event_data.ScriptBlockText, 1, 80)
+| sort -block_length
+| fields @timestamp, device.hostname, block_length, first_line
+| head 10
 ```
 {% endcode %}
 
-PowerShell encodes `-enc` payloads as UTF-16LE, so the decoded text has a NUL character after each letter. The command line and the decoded value still show what ran.
-
-{% code title="Windows Data View | long DNS names" %}
+{% code title="Any Data View | encode and decode a value" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-DNS-Client/Operational"
-| eval name_length = len(dns.question.name)
-| where name_length > 60
-| stats count by dns.question.name, name_length
+*
+| makeresults
+| eval encoded = base64encode("Get-Service"), decoded = base64decode(encoded), escaped = urlencode("a b&c")
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [Conditional functions](conditional.md)
 * [Structured data functions](structured-data.md)

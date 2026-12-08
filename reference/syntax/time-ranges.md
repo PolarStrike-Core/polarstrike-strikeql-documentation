@@ -1,83 +1,95 @@
 ---
-description: "Set the time window of a StrikeQL query with the time picker, earliest= and latest=, and date math, and filter on time fields."
+description: "Set the time window of a StrikeQL query with the time picker, earliest= and latest=, and relative times, and filter on time fields."
 tags: [StrikeQL, Syntax, Time]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # Time ranges
 
-Every query runs over a time window. The window applies to the primary time field of each Index, which the Index model declares.
+Every query runs over a time window. The window applies to the main time field of each Index.
 
-| Index | Model | Primary time field |
-| --- | --- | --- |
-| Atlas Indexes: `main`, `internal`, `metrics`, `audit`, `alerts`, `security`, every pack Index such as `windows` or `auditd`, and the Forecast Indexes | `telemetry` | `@timestamp`: the event time of the record |
-| Any other Index without a model binding | `document` | `_ingest_at`: the time the Indexer accepted the record |
+| Index | Main time field |
+| --- | --- |
+| Atlas Indexes: `main`, `internal`, `metrics`, `audit`, `alerts`, `security`, every pack Index such as `windows`, and the Forecast Indexes | `@timestamp`: when the event happened |
+| Any other Index | `_ingest_at`: when the Indexer accepted the record |
 
-## Sources of the time window
+## Where the window comes from
 
 | Source | Example | Notes |
 | --- | --- | --- |
-| The product's time picker or the API request | Last 24 hours in **Discover** | Sent with the query as `from` and `to` |
-| `earliest=` and `latest=` at the start of stage 0 | `earliest=now-30m latest=now` | Written before the filter, after an optional `from` head |
+| The time picker of the product | **Last 24 hours** in **Discover** | Sent with the query. You do not write it in the query text. |
+| `earliest=` and `latest=` at the start of the filter | `earliest=now-30m latest=now` | Written before the filter, after an optional `from` |
 
-When both are present, the effective window is their intersection: the later of the two start times and the earlier of the two end times. A window whose start is after its end is error `SQL1010`.
+When both are set, the query reads only the time they share: the later of the two starts and the earlier of the two ends. A window whose start comes after its end is refused.
 
-{% code title="Windows Data View | last 30 minutes of failed logons, whatever the picker says" %}
+{% code title="Windows Data View | the last 30 minutes, whatever the time picker says" %}
 ```strikeql
-earliest=now-30m latest=now winlog.channel = "Security" AND winlog.event_id = 4625
+earliest=now-30m latest=now winlog.channel = "Windows PowerShell"
 ```
 {% endcode %}
 
-{% code title="Linux auditd Data View | yesterday, midnight to midnight UTC" %}
+{% code title="Everything Data View | yesterday, midnight to midnight UTC, on the windows Index" %}
 ```strikeql
-from index=auditd earliest=now-1d/d latest=now/d audit.type = "USER_LOGIN" AND disposition = "failure"
+from index=windows earliest=now-1d/d latest=now/d winlog.channel = "System"
+| stats count by winlog.event_id
+| sort -count
 ```
 {% endcode %}
 
 {% hint style="info" %}
-`earliest` and `latest` at the start of stage 0 are time keywords, never field names. Each may appear once. To filter on a document field that is literally named `earliest`, quote it: `'earliest':value`.
+At the start of the filter, `earliest` and `latest` are time keywords, never field names. Each may appear once. To filter on a document field that is really named `earliest`, put the name in single quotes: `'earliest':value`.
 {% endhint %}
 
 ## Time expressions
 
 | Form | Example | Meaning |
 | --- | --- | --- |
-| `now` | `now` | The query's captured evaluation time |
+| `now` | `now` | The moment the query was evaluated |
 | `now` with offsets | `now-15m`, `now-7d`, `now+1h` | Add or subtract whole units |
 | `now` with rounding | `now/d`, `now-1d/d`, `now/w` | Round down to the start of the unit |
-| RFC 3339 | `2026-11-17T08:00:00Z`, `2026-11-17T09:00:00+01:00` | Absolute instant |
-| Date | `2026-11-17` | Midnight UTC |
-| Local date and time | `2026-11-17T08:00`, `2026-11-17T08:00:00` | Read as UTC |
-| Anchor with math | `2026-11-17T00:00:00Z\|\|+1d` | An absolute anchor, `\|\|`, then offsets and rounding |
+| RFC 3339 | `2026-12-04T08:00:00Z`, `2026-12-04T09:00:00+01:00` | An exact moment |
+| Date | `2026-12-04` | Midnight UTC |
+| Date and time without a zone | `2026-12-04T08:00`, `2026-12-04T08:00:00` | Read as UTC |
+| Fixed moment with math | `2026-12-04T00:00:00Z\|\|+1d` | A fixed moment, `\|\|`, then offsets and rounding |
 
-Units: `s` seconds, `m` minutes, `h` or `H` hours, `d` days, `w` weeks, `M` months, `y` years. Month and year offsets follow the calendar. Rounding to `w` goes back to Monday 00:00 UTC. Expressions longer than 512 bytes, unknown units and offsets that overflow the calendar are error `SQL1010`; an invalid expression never falls back to a default window.
+Units: `s` seconds, `m` minutes, `h` or `H` hours, `d` days, `w` weeks, `M` months, `y` years. Month and year offsets follow the calendar. Rounding to `w` goes back to Monday 00:00 UTC.
 
-## Filtering on time fields
+Always start a relative time with `now`: `earliest=now-4h` works, `earliest=-4h` is refused. A time expression longer than 512 bytes, an unknown unit or an offset beyond the calendar is refused too. A query never falls back to a default window because its time expression was wrong.
 
-Compare a timestamp field with an RFC 3339 literal or with signed Unix epoch seconds. Quote an RFC 3339 literal in the filter grammar because it contains `:`.
+## Filter on time fields
 
-{% code title="Windows Data View | Security events in a one-hour window" %}
+Compare a time field with an RFC 3339 time, or with a number of seconds since 1970-01-01 UTC. In the filter, put an RFC 3339 time in double quotes, because it contains `:`.
+
+{% code title="Windows Data View | System events in one day" %}
 ```strikeql
-winlog.channel = "Security" AND @timestamp:["2026-11-17T08:00:00Z" TO "2026-11-17T09:00:00Z"}
+winlog.channel = "System" AND @timestamp:["2026-12-04T00:00:00Z" TO "2026-12-05T00:00:00Z"}
 ```
 {% endcode %}
 
-In expressions, timestamps support arithmetic with durations and with each other. See [Expressions](expressions.md#time-arithmetic) and [Time functions](../functions/time.md).
+In expressions you can add and subtract durations and times. See [Expressions](expressions.md#time-arithmetic) and [Time functions](../functions/time.md).
 
-{% code title="Windows Data View | events older than six hours at query time" %}
+{% code title="Windows Data View | service start type changes older than six hours" %}
 ```strikeql
-winlog.channel = "Security" AND winlog.event_id = 4740
+winlog.channel = "System" AND winlog.event_id = 7040
 | where @timestamp < relative_time(now(), "-6h")
-| fields @timestamp, device.hostname, actor.user.name
+| fields @timestamp, device.hostname, winlog.event_data.param1, winlog.event_data.param2, winlog.event_data.param3
 ```
 {% endcode %}
 
 ## Time buckets
 
-`timechart` and `bin` bucket rows by a fixed span. A span is a positive number of seconds or a number with a fixed unit: `ns`, `us`, `ms`, `s`, `m`, `h`, `d` or `w`. Calendar units are not allowed in a span, because a month has no fixed length. See [timechart](../commands/timechart.md) and [bin](../commands/bin.md).
+`timechart` and `bin` group rows into fixed spans of time. A span is a positive number of seconds, or a number with a fixed unit: `ns`, `us`, `ms`, `s`, `m`, `h`, `d` or `w`. Months and years cannot be spans, because their length changes. See [timechart](../commands/timechart.md) and [bin](../commands/bin.md).
 
-## Related
+## If something goes wrong
+
+| You see | Why | What to do |
+| --- | --- | --- |
+| invalid earliest time expression | A relative time without `now`, such as `earliest=-24h`, or an unknown unit | Start it with `now`: `earliest=now-24h` |
+| A message that the window is empty | The start of the window comes after its end | Swap the times, or widen the time picker |
+| The query returns nothing although data exists | The time picker and `earliest=` or `latest=` do not overlap | Widen the time picker so that it covers the times in the query |
+
+## Next steps
 
 * [Sources](sources.md)
 * [Time functions](../functions/time.md)

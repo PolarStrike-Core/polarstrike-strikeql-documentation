@@ -1,17 +1,17 @@
 ---
-description: "Replace one exact value with another in a column with replace old WITH new IN field."
-tags: [StrikeQL, Commands, Shaping]
+description: "Replace one exact value with another in a column with the StrikeQL replace command."
+tags: [StrikeQL, Commands, replace]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # replace
 
-`replace` substitutes one exact value with another in one column. It compares whole values, not substrings. For pattern-based rewriting use the `replace()` function in `eval`.
+`replace` puts one value in place of another in one column. It compares whole values, not parts of text. To rewrite parts of text with a pattern, use the `replace()` function in `eval`.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the replace command" %}
 ```strikeql
 | replace <old> WITH <new> IN <field>
 ```
@@ -19,33 +19,35 @@ updatedAt: "2026-11-20"
 
 ## Arguments
 
-| Argument | Required | Description |
+| Argument | Required | What it does |
 | --- | --- | --- |
-| `<old>` | Yes | The value to find. A quoted value is a string; unquoted `true`, `false`, `null` and numbers keep their type. |
-| `WITH <new>` | Yes | The replacement, typed the same way |
-| `IN <field>` | Yes | The target column |
+| `<old>` | Yes | The value to find. A value in quotes is text. `true`, `false`, `null` and numbers without quotes keep their type. |
+| `WITH <new>` | Yes | The value to put in, written the same way |
+| `IN <field>` | Yes | The column to change |
 
-Quoted values may contain the words `WITH` and `IN`.
+Values in quotes can contain the words `WITH` and `IN`.
 
 ## Examples
 
-{% code title="Linux SSH authentication Data View | display label for accepted logins" %}
+{% code title="Windows Data View | names for the event levels" %}
 ```strikeql
-ssh.event IN ("accepted", "failed")
-| replace "accepted" WITH "success" IN ssh.event
-| stats count by ssh.event
+winlog.channel = "Application"
+| replace "2" WITH "Error" IN winlog.level
+| replace "3" WITH "Warning" IN winlog.level
+| replace "4" WITH "Information" IN winlog.level
+| stats count by winlog.level
 ```
 {% endcode %}
 
-{% code title="Cisco ASA firewall Data View | merge two dispositions into one label" %}
+{% code title="Windows Data View | one label for two PowerShell channels" %}
 ```strikeql
-log_type = "traffic"
-| replace "dropped" WITH "denied" IN disposition
-| stats count by disposition
+winlog.channel IN ("Windows PowerShell", "Microsoft-Windows-PowerShell/Operational")
+| replace "Microsoft-Windows-PowerShell/Operational" WITH "Windows PowerShell" IN winlog.channel
+| stats count by winlog.channel
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [String functions](../functions/string.md)
 * [eval](eval.md)

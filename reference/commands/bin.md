@@ -1,17 +1,17 @@
 ---
-description: "Floor a numeric, timestamp or duration field to a span with bin, for histograms and time slots."
-tags: [StrikeQL, Commands, Aggregation]
+description: "Round numbers and times down to a step with the StrikeQL bin command, to group them before stats."
+tags: [StrikeQL, Commands, bin, bucket]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # bin
 
-`bin` (alias `bucket`) rounds a field down to a multiple of a span and writes the result to the same field or to a new one. Use it to group continuous values before `stats`.
+`bin`, also written `bucket`, rounds a field down to a whole number of steps and writes the result to the same field or to a new one. Use it to group numbers or times before `stats`.
 
 ## Syntax
 
-{% code title="Syntax" %}
+{% code title="Syntax | the bin command" %}
 ```strikeql
 | bin <field> [span=<span>] [AS <output>]
 ```
@@ -19,40 +19,40 @@ updatedAt: "2026-11-20"
 
 ## Arguments
 
-| Argument | Required | Default | Description |
+| Argument | Required | Default | What it does |
 | --- | --- | --- | --- |
-| `<field>` | Yes | | One numeric, timestamp or duration field |
-| `span=` | No | `1` | A positive number, or a duration with `ns`, `us`, `ms`, `s`, `m`, `h`, `d` or `w` |
-| `AS <output>` | No | the field itself | Output column |
+| `<field>` | Yes | | One number, time or duration field |
+| `span=` | No | `1` | The step: a number above 0, or a duration with `ns`, `us`, `ms`, `s`, `m`, `h`, `d` or `w` |
+| `AS <output>` | No | The field itself | The column to write |
 
-## Behavior
+## How it works
 
-* Numbers: `floor(value / span) * span`.
-* Timestamps: the bucket start as an RFC 3339 UTC timestamp, aligned to the Unix epoch.
-* Rows whose value is not a number or timestamp are left unchanged.
+* A number becomes `floor(value / span) * span`.
+* A time becomes the start of its step, in UTC. Steps line up with whole spans counted from 1 January 1970.
+* A row whose value is not a number or a time is left as it is.
 
 ## Examples
 
-{% code title="Cisco ASA firewall Data View | beaconing check with five-minute slots (from the shipped Detection Rule)" %}
+{% code title="Windows Data View | in how many 5-minute slots the start type of each service changed" %}
 ```strikeql
-asa.message_id IN (302014, 302016, 302021) AND NOT dst_endpoint.port IN (53, 123, 853)
-| where is_internal_ip(src_endpoint.ip) AND NOT is_internal_ip(dst_endpoint.ip)
+winlog.channel = "System" AND metadata.product.name = "Service Control Manager" AND winlog.event_id = 7040
 | bin @timestamp span=5m AS slot
-| stats count AS connections, dc(slot) AS active_slots by src_endpoint.ip, dst_endpoint.ip, dst_endpoint.port
-| where active_slots >= 10
+| stats count AS changes, dc(slot) AS active_slots by winlog.event_data.param1
+| sort -active_slots
+| head 10
 ```
 {% endcode %}
 
-{% code title="Cisco ASA firewall Data View | connection size histogram" %}
+{% code title="Metrics Data View | how often memory use falls in each 5 percent band" %}
 ```strikeql
-asa.message_id IN (302014, 302016)
-| bin traffic.bytes span=100000 AS size_bucket
-| stats count by size_bucket
-| sort size_bucket
+data_stream = "polarstrike.node.metrics"
+| bin host.memory_percent span=5 AS memory_band
+| stats count by memory_band
+| sort memory_band
 ```
 {% endcode %}
 
-## Related
+## Next steps
 
 * [timechart](timechart.md)
 * [stats](stats.md)

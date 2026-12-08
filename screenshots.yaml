@@ -1,48 +1,651 @@
-# Screenshots for the StrikeQL space, captured from the seeded stack (Windows pack on the composed
-# Node, writing to the windows Index; Forecast seeded with published indicators).
-# Each entry also captures the -dark.png variant. Pages reference .gitbook/assets/<file>.
+# Screenshots for the StrikeQL space, captured from the local stack: the Windows pack writing Windows
+# events to the windows Index, read through the Windows Data View. Each entry also captures the
+# -dark.webp variant. Pages reference .gitbook/assets/<file>. Searches are read-only; nothing is saved.
 
-- file: strikeql-first-search.png
-  route: "/console/atlas/discover?index=windows&q=winlog.channel%20%3D%20%22Security%22&from=now-24h&to=now"
+- file: strikeql-quickstart-search.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
-    - {click: "[data-testid=query-bar-search]"}
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
     - {wait_for: "role=button[name='Expand document']"}
-  alt: "Discover searching the windows Index for Security events from the last 24 hours, with the Documents tab and histogram"
-  caption: "A filter search returns records in the Documents tab."
-- file: strikeql-first-pipeline.png
-  route: "/console/atlas/discover?index=windows&q=winlog.channel%20%3D%20%22Security%22%20AND%20winlog.event_id%20%3D%204624%20AND%20NOT%20actor.user.name%20%3D%20%22%2A%24%22%20%7C%20stats%20count%20AS%20logons%2C%20dc%28device.hostname%29%20AS%20hosts%20by%20actor.user.name%20%7C%20sort%20-logons%20%7C%20head%2010&from=now-24h&to=now"
+  callouts:
+    - {target: "role=button[name=/^Data view/]", side: bottom}
+    - {target: "role=combobox[name='Search query'] >> nth=0", side: bottom}
+    - {target: "role=button[name=/^Time range/]", side: bottom}
+    - {target: "[data-testid=query-bar-search]", side: left}
+    - {target: "role=tab[name=/^Documents/]", side: right}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "Discover with the Windows Data View, a search for System events in the search bar, the time range, Search, and the matching records under the histogram"
+  caption: "A search lists the matching records under the histogram."
+- file: strikeql-quickstart-filter.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Service%20Control%20Manager%22&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
-    - {click: "[data-testid=query-bar-search]"}
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {wait_for: "role=button[name='Expand document']"}
+    - {fill: ["[aria-label='Search field names']", "winlog.event_id"]}
+    - {click: "[data-field-trigger='winlog.event_id']"}
+    - {wait_for: "[data-slot=popover-content] >> role=button[name=/^Filter for/]"}
+    - {hover: "[data-slot=popover-content] >> role=button[name=/^Filter for/] >> nth=0"}
+    - {wait_ms: 600}
+  callouts:
+    - {target: "[data-slot=popover-content] >> text=/^(Approximate top|Top) \\d+ values$/", side: right}
+    - {target: "[data-slot=popover-content] >> role=button[name=/^Filter for/] >> nth=0", side: bottom}
+    - {target: "[data-slot=popover-content] >> role=button[name=/^Filter out/] >> nth=0", side: right}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "The top values of the event ID field open from the field list in Discover, for the events of the Service Control Manager, with the Filter for and Filter out buttons of one value"
+  caption: "Add a term to the query from a field's top values."
+- file: strikeql-quickstart-pipeline.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Service%20Control%20Manager%22%20AND%20winlog.event_id%20%3D%207040%0A%7C%20stats%20count%20AS%20changes%20by%20winlog.event_data.param1%0A%7C%20sort%20-changes%0A%7C%20head%2010&from=now-7d&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {wait_for: "[aria-label='Pipeline execution details']"}
     - {click: "role=button[name='Statistics']"}
-    - {wait_for: "table:has(th:text-is('logons')) tbody tr"}
-  alt: "Discover pipeline result with Statistics selected, listing accounts with their logon and host counts"
-  caption: "A pipeline result with the Statistics view selected."
-- file: strikeql-explain-plan.png
-  route: "/console/atlas/discover?index=windows&q=winlog.channel%20%3D%20%22Security%22%20AND%20winlog.event_id%20%3D%204625&from=now-24h&to=now"
+    - {wait_for: "table tbody tr"}
+  callouts:
+    - {target: "role=button[name='Statistics']", side: right}
+    - {target: "[aria-label='Pipeline execution details']", side: bottom}
+    - {target: "role=button[name='Visualization']", side: left}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "A pipeline result in Discover with the Statistics view selected, the line that says how the result was made, and a table of services with how often their start type changed"
+  caption: "A pipeline turns the records into a table."
+- file: strikeql-quickstart-timechart.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Service%20Control%20Manager%22%20AND%20winlog.event_id%20%3D%207040%0A%7C%20timechart%20span%3D1d%20count%20by%20winlog.event_data.param3&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
-    - {click: "[data-testid=query-bar-search]"}
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {wait_for: "[aria-label='Pipeline execution details']"}
+    - {click: "role=button[name='Visualization']"}
+    - {wait_for: "[aria-label='Pipeline execution details'] ~ div [data-chart-surface]"}
+    - {wait_ms: 800}
+  callouts:
+    - {target: "role=button[name='Visualization']", side: left}
+    - {target: "role=button[name='Statistics']", side: right}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "A timechart result in Discover drawn as a chart, with one series for each start type that services were set to"
+  caption: "timechart counts per day, with one series for each new start type."
+- file: strikeql-quickstart-save.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Service%20Control%20Manager%22%20AND%20winlog.event_id%20%3D%207040&from=now-7d&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {wait_for: "role=button[name='Expand document']"}
     - {click: "role=button[name='Search actions']"}
-    - {click: "text=Explain query (cost preview)"}
-    - {wait_for: "text=Segments to read"}
-  alt: "The cost preview of a Windows Security failed logon search, showing segments to read, records to scan, the workload lane and how the search narrows"
-  caption: "Explain query (cost preview) for a filter search on the windows Index."
-- file: strikeql-dashboard-panels.png
-  route: "/console/atlas/dashboards"
-  wait_for: "text=Windows | Authentication"
-  steps:
-    - {click: "text=Windows | Authentication"}
-    - {wait_for: "text=Failure ratio by account"}
-  alt: "The Windows Authentication dashboard with metric panels, a logon trend line chart and pipeline table panels"
-  caption: "Windows | Authentication combines Custom visualization metrics with StrikeQL pipeline panels."
-- file: strikeql-forecast-indicators.png
-  route: "/console/atlas/discover?index=windows&q=%2A%20%7C%20inputlookup%20forecast_indicators%20%7C%20stats%20count%20AS%20indicators%20by%20intel_type%2C%20intel_severity%20%7C%20sort%20-indicators&from=now-24h&to=now"
+    - {click: "[data-slot=popover-content] >> role=button[name='Save as new saved search']"}
+    - {wait_for: "role=dialog >> input[name=name]"}
+  callouts:
+    - {target: "role=dialog >> input[name=name]", side: left}
+    - {target: "role=dialog >> textarea[name=description]", side: left}
+    - {target: "role=dialog >> role=button[name='Save search']", side: top}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "The Save search sheet opened from Search actions in Discover, with the query, the name and description fields and Save search"
+  caption: "Save a search to run it again later."
+- file: strikeql-editor-suggestions.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
-    - {click: "[data-testid=query-bar-search]"}
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {fill: ["role=combobox[name='Search query'] >> nth=0", "winlog.chan"]}
+    - {wait_for: "[data-testid=strikeql-suggestions]"}
+    - {wait_ms: 800}
+  callouts:
+    - {target: "role=combobox[name='Search query'] >> nth=0", side: top}
+    - {target: "role=listbox[name='StrikeQL suggestions']", side: right}
+    - {target: "role=button[name='Format StrikeQL']", side: bottom}
+    - {target: "[data-testid=query-bar-search]", side: bottom}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "The Discover search bar with a partly typed field name and the StrikeQL suggestions list showing the matching field and its type"
+  caption: "The editor suggests what fits where the cursor is."
+- file: strikeql-editor-signature.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&from=now-7d&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {fill: ["role=combobox[name='Search query'] >> nth=0", "winlog.channel = \"System\" | eval seconds = round("]}
+    - {wait_for: "[data-testid=strikeql-suggestions]"}
+    - {wait_ms: 800}
+  callouts:
+    - {target: "role=combobox[name='Search query'] >> nth=0", side: top}
+    - {target: "[data-testid=strikeql-suggestions] > div >> nth=0", side: right}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "The Discover search bar with the cursor inside a round function call, and the hint under it that shows the arguments of round and what it returns"
+  caption: "Inside a function call, the hint shows its arguments."
+- file: strikeql-editor-check.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&from=now-7d&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {fill: ["role=combobox[name='Search query'] >> nth=0", "winlog.channel = \"System\" | hed 10"]}
+    - {press: "Escape"}
+    - {wait_ms: 1500}
+  callouts:
+    - {target: "role=combobox[name='Search query'] >> nth=0", side: bottom}
+    - {target: "[data-testid=query-bar-search]", side: bottom}
+    - {target: "role=button[name='Expand StrikeQL editor']", side: bottom}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "The Discover search bar with a misspelled command underlined in red, the Search button turned off, and the button that opens the large editor"
+  caption: "A query with a mistake cannot run. The search bar underlines the mistake."
+- file: strikeql-editor-expanded.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&from=now-7d&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {fill: ["role=combobox[name='Search query'] >> nth=0", "winlog.channel = \"System\"\n| stats count AS events by metadata.product.name\n| sort -events | hed 10"]}
+    - {press: "Escape"}
+    - {click: "role=button[name='Expand StrikeQL editor']"}
+    - {wait_for: "role=dialog >> [data-testid=query-validation-feedback]"}
+    - {wait_ms: 1000}
+  callouts:
+    - {target: "role=dialog >> .view-line:has-text('hed')", side: right}
+    - {target: "role=dialog >> text=/at line \\d+, column \\d+/", side: top}
+    - {target: "role=dialog >> [data-testid=query-bar-search]", side: top}
+    - {target: "role=dialog >> role=button[name='Exit expanded query editor']", side: left}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "The large StrikeQL editor open over Discover with a query on three lines, the message under the editor that names a mistake, Run search and the button that closes it"
+  caption: "The large editor shows long queries on several lines, with the message that names each problem."
+- file: strikeql-errors-check.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&from=now-7d&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {fill: ["role=combobox[name='Search query'] >> nth=0", "winlog.channel = \"Application\" AND application.name = \"C:\\Windows\\explorer.exe\""]}
+    - {press: "Escape"}
+    - {click: "role=button[name='Expand StrikeQL editor']"}
+    - {wait_for: "role=dialog >> [data-testid=query-validation-feedback]"}
+    - {wait_ms: 1000}
+  callouts:
+    - {target: "role=dialog >> .view-line:has-text('explorer')", side: right}
+    - {target: "role=dialog >> text=/at line \\d+, column \\d+/", side: top}
+    - {target: "role=dialog >> [data-testid=query-bar-search]", side: top}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "The large StrikeQL editor in Discover with a Windows path written with one backslash, the message under the editor that names the wrong escape and where it is, and Run search turned off"
+  caption: "The check names the mistake and where it is, before anything runs."
+- file: strikeql-errors-refusal.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20device.hostname%20IN%20%5B%20winlog.channel%20%3D%20%22Application%22%20%7C%20fields%20device.hostname%20%5D&from=now-7d&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {wait_for: "[data-slot=error-state] >> role=button[name='Copy error details']"}
+    - {wait_ms: 600}
+  callouts:
+    - {target: "[data-slot=error-state] >> text=Some of what you entered was not accepted", side: top}
+    - {target: "[data-slot=error-state] >> text=Indexer rejected query syntax, scope or controls", side: left}
+    - {target: "[data-slot=error-state] >> text=What to do", side: left}
+    - {target: "[data-slot=error-state] >> role=button[name='Retry']", side: left}
+    - {target: "[data-slot=error-state] >> role=button[name='Copy error details']", side: bottom}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "Discover after a search whose subsearch returned too many values was stopped, with the title that names the problem, the message, the possible causes, what to do, and the buttons to try again and copy the details"
+  caption: "A search that stops while it runs explains why in place of the result."
+- file: strikeql-patterns-exact.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Service%20Control%20Manager%22%20AND%20winlog.event_id%20%3D%207040&from=now-7d&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {wait_for: "role=button[name='Expand document']"}
+  callouts:
+    - {target: "role=combobox[name='Search query'] >> nth=0", side: bottom}
+    - {target: "role=tab[name=/^Documents/]", side: top}
+    - {target: "role=button[name='Expand document'] >> nth=0", side: bottom}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "Discover with a search for one channel, one provider and one event ID in the search bar, and the matching service records under the Documents tab"
+  caption: "A channel, a provider and an event ID pick one kind of event."
+- file: strikeql-patterns-wildcard.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Microsoft-Windows-Kernel-%2A%22&from=now-24h&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_for: "role=button[name='Expand document']"}
+    - {fill: ["[aria-label='Search field names']", "metadata.product.name"]}
+    - {click: "[data-field-trigger='metadata.product.name']"}
+    - {wait_for: "[data-slot=popover-content] >> role=button[name=/^Filter for/]"}
+    - {wait_ms: 600}
+  callouts:
+    - {target: "role=combobox[name='Search query'] >> nth=0", side: bottom}
+    - {target: "[data-slot=popover-content]", side: right}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "Discover with a wildcard search for kernel providers, and the top values of the provider field that show each provider the wildcard matched"
+  caption: "A wildcard matches every provider whose name fits the pattern."
+- file: strikeql-patterns-exists.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.event_data.ScriptBlockText%3A%2A&from=now-24h&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {wait_for: "role=button[name='Expand document']"}
+    - {fill: ["[aria-label='Search field names']", "ScriptBlockText"]}
+    - {hover: "[data-field-trigger='winlog.event_data.ScriptBlockText']"}
+    - {wait_ms: 600}
+  callouts:
+    - {target: "role=button[name='Filter where field exists'] >> nth=0", side: right}
+    - {target: "role=button[name='Filter where field is missing'] >> nth=0", side: bottom}
+    - {target: "role=button[name='Add as column'] >> nth=0", side: top}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "The field list in Discover with the pointer on a field, showing the buttons that add the field as a column and filter on whether the field exists"
+  caption: "Point to a field to filter on whether records have it."
+- file: strikeql-pipelines-stats.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22Application%22%20AND%20metadata.product.name%20%3D%20%22Windows%20Error%20Reporting%22%20AND%20winlog.event_id%20%3D%201001%0A%7C%20stats%20count%20AS%20reports%2C%20latest%28%40timestamp%29%20AS%20last_seen%20by%20winlog.event_data.EventName%0A%7C%20sort%20-reports%0A%7C%20head%2010&from=now-7d&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {wait_for: "[aria-label='Pipeline execution details']"}
     - {click: "role=button[name='Statistics']"}
-    - {wait_for: "table:has(th:text-is('indicators')) tbody tr"}
-  alt: "Discover pipeline result counting the rows of the forecast_indicators lookup table by indicator type and severity"
-  caption: "The forecast_indicators table in Discover."
+    - {wait_for: "table tbody tr"}
+  callouts:
+    - {target: "role=button[name='Statistics']", side: right}
+    - {target: "[aria-label='Pipeline execution details']", side: bottom}
+    - {target: "table tbody tr >> nth=0", side: bottom}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "A stats pipeline in Discover with the Statistics view, the line that says how many rows the pipeline returned, and a table with one row for each kind of error report"
+  caption: "stats turns records into one row per group."
+- file: strikeql-pipelines-timechart.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.level%20IN%20%281%2C%202%29%0A%7C%20timechart%20span%3D1h%20count%20by%20winlog.channel&from=now-7d&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {wait_for: "[aria-label='Pipeline execution details']"}
+    - {click: "role=button[name='Visualization']"}
+    - {wait_for: "[aria-label='Pipeline execution details'] ~ div [data-chart-surface]"}
+    - {wait_ms: 800}
+  callouts:
+    - {target: "role=button[name='Visualization']", side: left}
+    - {target: "[aria-label='Pipeline execution details'] ~ div [data-chart-surface]", side: left}
+    - {target: "role=button[name='Statistics']", side: right}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "A timechart pipeline in Discover drawn as a line chart with one series for each Windows log that received error events"
+  caption: "timechart counts per time bucket, with one series for each value of its by field."
+- file: strikeql-pipelines-lookup.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Service%20Control%20Manager%22%0A%7C%20stats%20count%20AS%20events%20by%20winlog.event_id%2C%20event_name%2C%20event_outcome%0A%7C%20sort%20-events&from=now-7d&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {wait_for: "[aria-label='Pipeline execution details']"}
+    - {click: "role=button[name='Statistics']"}
+    - {wait_for: "table tbody tr"}
+  callouts:
+    - {target: "table thead th:has-text('winlog.event_id')", side: left}
+    - {target: "table thead th:has-text('event_name')", side: top}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "A pipeline result in Discover where an event_name column, added by the automatic lookup of the Windows pack, names each System event ID"
+  caption: "The Windows pack names each event with an automatic lookup."
+- file: strikeql-pipelines-top.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Microsoft-Windows-%2A%22%0A%7C%20top%208%20metadata.product.name&from=now-24h&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {wait_for: "[aria-label='Pipeline execution details']"}
+    - {click: "role=button[name='Visualization']"}
+    - {wait_for: "[aria-label='Pipeline execution details'] ~ div [data-chart-surface]"}
+    - {wait_ms: 800}
+  callouts:
+    - {target: "role=button[name='Visualization']", side: left}
+    - {target: "[aria-label='Pipeline execution details'] ~ div [data-chart-surface]", side: left}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "A top pipeline in Discover drawn as a bar chart of the Windows components that write the most System events"
+  caption: "A ranking is drawn as bars, one for each value."
+- file: strikeql-hunt-threshold.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22Application%22%20AND%20metadata.product.name%20%3D%20%22Application%20Error%22%20AND%20winlog.event_id%20%3D%201000%0A%7C%20stats%20count%20AS%20crashes%2C%20values%28application.faulting_module%29%20AS%20modules%20by%20device.hostname%2C%20application.name%0A%7C%20where%20crashes%20%3E%3D%203%0A%7C%20sort%20-crashes&from=now-7d&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {wait_for: "[aria-label='Pipeline execution details']"}
+    - {click: "role=button[name='Statistics']"}
+    - {wait_for: "table tbody tr"}
+  callouts:
+    - {target: "role=combobox[name='Search query'] >> nth=0", side: left}
+    - {target: "role=button[name='Statistics']", side: right}
+    - {target: "[aria-label='Pipeline execution details']", side: bottom}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "A threshold pipeline in Discover with the Statistics view and the rows of the applications that crashed three times or more, with their faulting modules"
+  caption: "A pipeline that ends in where keeps only the groups over the limit."
+- file: strikeql-hunt-sequence.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20IN%20%28%22Windows%20PowerShell%22%2C%20%22Microsoft-Windows-PowerShell%2FOperational%22%29%20AND%20winlog.event_id%20IN%20%28400%2C%20600%2C%204104%2C%20403%29%0A%7C%20sequence%20BY%20device.hostname%20%5Bwinlog.event_id%20%3D%20%22400%22%5D%20THEN%20%5Bwinlog.event_id%20%3D%20%22600%22%5D%20THEN%20%5Bwinlog.event_id%20%3D%20%224104%22%5D%20UNTIL%20%5Bwinlog.event_id%20%3D%20%22403%22%5D%20WITHIN%2010m&from=now-2h&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {wait_for: "[aria-label='Pipeline execution details']"}
+    - {click: "role=button[name='Statistics']"}
+    - {wait_for: "table tbody tr"}
+  callouts:
+    - {target: "role=combobox[name='Search query'] >> nth=0", side: left}
+    - {target: "table tbody tr >> nth=0", side: bottom}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "A sequence pipeline in Discover with one row for each completed chain of PowerShell events, with its host, start time, duration and number of stages"
+  caption: "sequence returns one row for each chain that completed in order."
+- file: strikeql-hunt-actions.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Service%20Control%20Manager%22%20AND%20winlog.event_id%20%3D%207040&from=now-7d&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {wait_for: "role=button[name='Expand document']"}
+    - {click: "role=button[name='Search actions']"}
+    - {wait_for: "[data-slot=popover-content] >> role=button[name='Create Detection Rule']"}
+    - {wait_ms: 400}
+  callouts:
+    - {target: "[data-slot=popover-content] >> role=button[name='Add to hunt']", side: left}
+    - {target: "[data-slot=popover-content] >> role=button[name='Save as new saved search']", side: left}
+    - {target: "[data-slot=popover-content] >> role=button[name='Create Detection Rule']", side: left}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "The Search actions menu open in Discover after a search, with Add to hunt, Save as new saved search and Create Detection Rule among its items"
+  caption: "Search actions keeps a search or starts a rule from it."
+- file: strikeql-rule-query.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22Application%22%20AND%20metadata.product.name%20%3D%20%22Application%20Error%22%20AND%20winlog.event_id%20%3D%201000%0A%7C%20stats%20count%20AS%20crashes%2C%20values%28application.faulting_module%29%20AS%20modules%20by%20device.hostname%2C%20application.name%0A%7C%20where%20crashes%20%3E%3D%203&from=now-7d&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {wait_for: "[aria-label='Pipeline execution details']"}
+    - {click: "role=button[name='Search actions']"}
+    - {click: "[data-slot=popover-content] >> role=button[name='Create Detection Rule']"}
+    - {wait_for: "#rule-type"}
+    - {wait_ms: 2500}
+    - {scroll: "role=dialog >> text=Detection logic"}
+  callouts:
+    - {target: "#rule-type", side: left}
+    - {target: "role=dialog >> .monaco-editor >> nth=0", side: left}
+    - {target: "role=dialog >> role=button[name='Test query']", side: left}
+    - {target: "role=dialog >> label:text-is('Scope')", side: left}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "The Detection logic section of the Create detection rule sheet, with the rule type, a threshold pipeline in the StrikeQL query editor, the Test query button and the Data View the rule reads"
+  caption: "The rule editor checks the query with the same rules as Discover."
+- file: strikeql-dashboard-filter.webp
+  route: "/console/atlas/dashboards/c93baefd-3487-435a-a579-057bdc8ebf61"
+  wait_for: "[data-testid=dashboard-query-slot]"
+  mocks:
+    - match: "**/api/v1/dashboards/c93baefd-3487-435a-a579-057bdc8ebf61"
+      file: .capture/strikeql-dashboard-editable.json
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {click: "role=button[name='Edit']"}
+    - {wait_for: "[data-testid=dashboard-edit-actions]"}
+    - {click: "[data-testid=dashboard-edit-actions] >> role=button[name=/Create visualization/]"}
+    - {wait_for: "[aria-label='Visualization editor']"}
+    - {click: "#viz-editor-source"}
+    - {click: "[data-slot=popover-content] >> [role=option]:has(:text-is('Windows'))"}
+    - {wait_ms: 1500}
+    - {fill: ["[data-testid=visualization-editor] >> .monaco-editor textarea", "winlog.channel = \"Application\" AND metadata.product.name = \"Application Error\" AND winlog.event_id = 1000"]}
+    - {wait_ms: 3000}
+  callouts:
+    - {target: "#viz-editor-source", side: right}
+    - {target: "[data-testid=visualization-editor] >> [data-slot=view-switch] >> nth=0", side: left}
+    - {target: "#viz-editor-query-label", side: right}
+    - {target: "[data-testid=visualization-editor-preview-region]", side: left}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "The visualization editor in Builder mode with the Windows source, a StrikeQL filter for Application errors, the Builder and StrikeQL switch, and the live preview"
+  caption: "The builder counts the records a filter picks."
+- file: strikeql-dashboard-pipeline.webp
+  route: "/console/atlas/dashboards/c93baefd-3487-435a-a579-057bdc8ebf61"
+  wait_for: "[data-testid=dashboard-query-slot]"
+  mocks:
+    - match: "**/api/v1/dashboards/c93baefd-3487-435a-a579-057bdc8ebf61"
+      file: .capture/strikeql-dashboard-editable.json
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {click: "role=button[name='Edit']"}
+    - {wait_for: "[data-testid=dashboard-edit-actions]"}
+    - {click: "[data-testid=dashboard-edit-actions] >> role=button[name=/Create visualization/]"}
+    - {wait_for: "[aria-label='Visualization editor']"}
+    - {click: "#viz-editor-source"}
+    - {click: "[data-slot=popover-content] >> [role=option]:has(:text-is('Windows'))"}
+    - {wait_ms: 1500}
+    - {click: "[data-testid=visualization-editor] >> [data-slot=view-switch] >> role=button[name='StrikeQL']"}
+    - {wait_for: "#viz-editor-pipeline-label"}
+    - {fill: ["[data-testid=visualization-editor] >> .monaco-editor textarea", "winlog.level IN (1, 2)\n| timechart span=1h count by winlog.channel"]}
+    - {wait_ms: 3500}
+    - {scroll: "#viz-editor-pipeline-label"}
+  callouts:
+    - {target: "#viz-editor-pipeline-label", side: right}
+    - {target: "[data-testid=visualization-editor] >> role=button[name='Format StrikeQL']", side: left}
+    - {target: "[data-testid=visualization-editor-preview-region]", side: left}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "The visualization editor in StrikeQL mode with a timechart pipeline in the StrikeQL pipeline editor, its Format button and the preview drawn as lines"
+  caption: "A StrikeQL panel draws the result of its pipeline."
+- file: strikeql-dashboard-control.webp
+  route: "/console/atlas/dashboards/c93baefd-3487-435a-a579-057bdc8ebf61"
+  wait_for: "[data-testid=dashboard-query-slot]"
+  mocks:
+    - match: "**/api/v1/dashboards/c93baefd-3487-435a-a579-057bdc8ebf61"
+      file: .capture/strikeql-dashboard-editable.json
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {click: "role=button[name='Edit']"}
+    - {wait_for: "[data-testid=dashboard-edit-actions]"}
+    - {click: "[data-testid=dashboard-edit-actions] >> role=button[name=/^Controls/]"}
+    - {click: "role=menuitem[name='Add StrikeQL control']"}
+    - {wait_for: "role=dialog[name='Add control'] >> #add-control-data-view"}
+    - {click: "#add-control-data-view"}
+    - {click: "[data-slot=popover-content] >> [role=option]:has(:text-is('Windows'))"}
+    - {wait_ms: 1200}
+    - {click: "role=dialog[name='Add control'] >> role=combobox >> nth=1"}
+    - {fill: ["[data-slot=popover-content] >> [aria-label='Search field names']", "metadata.product.name"]}
+    - {click: "[data-slot=popover-content] >> [role=option]:has(:text-is('metadata.product.name'))"}
+    - {fill: ["role=dialog[name='Add control'] >> .monaco-editor textarea", "winlog.channel IN (\"System\", \"Application\") AND winlog.level IN (1, 2)"]}
+    - {wait_ms: 2500}
+  callouts:
+    - {target: "role=dialog[name='Add control'] >> #add-control-data-view", side: left}
+    - {target: "role=dialog[name='Add control'] >> label:text-is('Field')", side: left}
+    - {target: "role=dialog[name='Add control'] >> role=button[name='Values from a query']", side: left}
+    - {target: "role=dialog[name='Add control'] >> label:text-is('Values query (StrikeQL)')", side: left}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "The Add control sheet with the Windows Data View, Values from a query chosen as the control type, and a StrikeQL filter in the values query editor"
+  caption: "A control can offer only the values that a query finds."
+- file: strikeql-performance-explain.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20winlog.level%20IN%20%282%2C%203%29&from=now-7d&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {wait_for: "role=button[name='Expand document']"}
+    - {click: "role=button[name='Search actions']"}
+    - {click: "[data-slot=popover-content] >> role=button[name='Explain query']"}
+    - {wait_for: "role=dialog >> text=Segments to read"}
+    - {scroll: "role=dialog >> role=heading[name='What the search reads']"}
+    - {wait_ms: 600}
+  callouts:
+    - {target: "role=dialog >> role=heading[name='What the search reads']", side: left}
+    - {target: "role=dialog >> text=Workload >> nth=0", side: left}
+    - {target: "role=dialog >> role=heading[name='How the search narrows']", side: left}
+    - {target: "role=dialog >> role=heading[name='Query']", side: left}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "The Explain query sheet for a search of System errors and warnings, with the stored segments and records the search reads, its workload, how the search narrows step by step and the query as it runs"
+  caption: "Explain query shows what a search will read, without running it."
+- file: strikeql-performance-pipeline.webp
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20winlog.level%20IN%20%281%2C%202%29%0A%7C%20stats%20count%20AS%20errors&from=now-7d&to=now"
+  wait_for: "[data-testid=query-bar-search]"
+  steps:
+    - {wait_ms: 10000}
+    - {wait_ms: 10000}
+    - {wait_ms: 1500}
+    - {wait_for: "[aria-label='Pipeline execution details']"}
+    - {click: "role=button[name='Visualization']"}
+    - {wait_for: "[aria-label='Pipeline execution details'] ~ div [data-chart-surface]"}
+    - {wait_ms: 800}
+  callouts:
+    - {target: "[aria-label='Pipeline execution details'] >> text=/output rows?$/", side: bottom}
+    - {target: "[aria-label='Pipeline execution details'] >> text=/input coverage$/", side: bottom}
+    - {target: "[aria-label='Pipeline execution details'] >> p >> nth=0 >> span >> nth=2", side: right}
+    - {target: "[aria-label='Pipeline execution details'] >> text=/data shards answered/", side: bottom}
+  replace:
+    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
+    - ["ChatGPT", "MediaHostSvc"]
+    - ["Claude", "DataSyncSvc"]
+    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
+    - ["deskflow-core.exe", "filesync-core.exe"]
+  alt: "The details above a pipeline result in Discover, with the number of output rows, the input coverage, how the answers were combined and how many data shards answered"
+  caption: "The details above a pipeline result say how complete it is and how it was combined."

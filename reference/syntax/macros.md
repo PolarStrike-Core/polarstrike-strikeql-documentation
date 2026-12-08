@@ -1,78 +1,98 @@
 ---
-description: "Reuse saved StrikeQL fragments with backtick macro invocations, including the macros the shipped packs install."
+description: "Reuse saved StrikeQL fragments with backtick macros, including the macros that Atlas Essentials and the Windows pack install."
 tags: [StrikeQL, Syntax, Macros]
 publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+updatedAt: "2026-12-05"
 ---
 
 # Macros
 
-A macro is a named StrikeQL fragment. You invoke it between single backticks and the compiler replaces the invocation with the fragment before it parses the query. Packs install macros for their own data, and the Control Plane distributes every macro definition to the Indexers.
+A macro is a named piece of StrikeQL. You write its name between single backticks, and the name is replaced with the piece before the query runs. Packs install macros for their own data, and every Indexer receives every macro, so a macro works in every Atlas query.
 
-{% code title="Syntax" %}
+{% code title="Syntax | a macro, with or without arguments" %}
 ```strikeql
 `<name>`
 `<name>(<argument>, <argument>, ...)`
 ```
 {% endcode %}
 
-{% code title="Windows Data View | the windows_auth_failures macro" %}
+{% code title="Metrics Data View | the atlas_node_metrics macro" %}
 ```strikeql
-`windows_auth_failures` | stats count AS failures by actor.user.name, src_endpoint.ip | where failures >= 10
+`atlas_node_metrics`
+| timechart span=15m max(host.memory_percent) by instance
 ```
 {% endcode %}
 
-With the Windows pack installed on its default Index, `windows_auth_failures` expands to:
+`atlas_node_metrics` stands for this filter:
 
-{% code title="Expansion of windows_auth_failures" %}
+{% code title="All data | what atlas_node_metrics expands to" %}
 ```strikeql
-_index = "windows" AND winlog.channel = "Security" AND winlog.event_id IN (4625, 4771)
+_index = "metrics" AND data_stream = "polarstrike.node.metrics"
 ```
 {% endcode %}
 
-## Macros the packs ship
+## Macros that packs install
 
 | Pack | Macros |
 | --- | --- |
-| Windows | `windows_admin_share_access`, `windows_app_control_blocks`, `windows_auth_failures`, `windows_defender_detections`, `windows_interactive_logons`, `windows_lolbins`, `windows_privileged_group`, `windows_process_start`, `windows_rdp_sessions`, `windows_service_installs`, `windows_sysmon` |
-| Linux auditd | `auditd_account_changes`, `auditd_executions`, `auditd_login_failures`, `auditd_package_managers`, `auditd_persistence_writes`, `auditd_tamper`, `auditd_temp_exec` |
-| Linux SSH authentication | `ssh_failed_logins`, `ssh_preauth_probes`, `ssh_private_source`, `ssh_service_accounts`, `ssh_successful_logins` |
-| Cisco ASA firewall | `cisco_asa_admin_activity`, `cisco_asa_auth_failures`, `cisco_asa_connections`, `cisco_asa_denied`, `cisco_asa_failover`, `cisco_asa_suspicious_ports`, `cisco_asa_threats`, `cisco_asa_vpn` |
+| Atlas Essentials | `atlas_failed_rule_executions`, `atlas_first_operator_acknowledgements`, `atlas_indexer_metrics`, `atlas_node_metrics` |
+| Windows | `windows_admin_share_access`, `windows_app_control_blocks`, `windows_auth_failures`, `windows_defender_detections`, `windows_interactive_logons`, `windows_lolbins`, `windows_privileged_group`, `windows_process_start`, `windows_rdp_sessions`, `windows_service_installs`, `windows_sysmon(id)` |
 
-Macros combine with other clauses like any filter fragment:
+Other packs install their own macros. A pack macro reads the Index that the pack was installed with: when you keep the default, `windows_auth_failures` starts with `_index = "windows"`.
 
-{% code title="Windows Data View | LOLBin process starts" %}
+Most macros are filters, so you can combine them with other clauses:
+
+{% code title="Metrics Data View | a macro combined with a clause" %}
 ```strikeql
-`windows_process_start` AND `windows_lolbins`
-| stats count AS starts, dc(device.hostname) AS hosts by process.file.path
-| sort -starts
+`atlas_indexer_metrics` AND _exists_:host.disk_bytes
+| stats latest(host.disk_bytes) AS used_bytes by instance
 ```
 {% endcode %}
 
+One Windows macro is more than a filter: `windows_rdp_sessions` also contains `rex` stages that pull the session user, address and ID out of the original event. Put such a macro first and continue with `|`.
+
 ## Arguments
 
-A definition declares an ordered list of argument names, and its template refers to each as `$name$`. A macro is identified by its name and its number of arguments, so a zero-argument macro and a one-argument macro can share a name. The macros the packs ship take no arguments.
+A macro can declare arguments. Its text refers to each one as `$name$`, and you give the values in parentheses, in order. `windows_sysmon` takes one argument, the Sysmon event ID:
 
-## Expansion rules
+{% code title="Windows Data View | the windows_sysmon macro with an argument" %}
+```strikeql
+`windows_sysmon(3)`
+| stats count by device.hostname
+```
+{% endcode %}
+
+`windows_sysmon(3)` expands to `_index = "windows" AND winlog.channel = "Microsoft-Windows-Sysmon/Operational" AND winlog.event_id = 3`. It returns records only from hosts that send Sysmon events.
+
+A macro is known by its name and its number of arguments, so a macro without arguments and a macro with one argument can share a name. All other macros that Atlas Essentials and the Windows pack install take no arguments.
+
+## How macros expand
 
 * Comments are removed first, then macros expand. See [Comments](comments.md).
-* Expansion repeats until no invocation is left, up to 16 passes, so a macro can use other macros.
-* Backticks inside double-quoted strings, quoted identifiers and regular expressions are data, not invocations.
-* An invocation that matches no definition, or matches a name with a different number of arguments, is error `SQL2008`.
-* The expanded query must fit in 65,536 UTF-8 bytes (error `SQL1026`).
-* A macro cannot add or change a `collect` or `outputlookup` stage (error `SQL1028`). Write the terminal write command yourself.
+* Expansion repeats until no macro is left, up to 16 rounds, so a macro can use other macros.
+* Backticks inside double-quoted values, quoted field names and regular expressions are part of the value, not a macro.
+* The expanded query must fit in 65,536 bytes.
+* A macro cannot add or change a `collect` or `outputlookup` stage. Write such a stage yourself.
 
-## Definition limits
+## Limits
 
 | Limit | Value |
 | --- | --- |
 | Name length | 128 bytes |
 | Arguments per macro | 32 |
-| Template length | 4,096 bytes |
-| Definitions per Indexer (default) | 1,024 (Indexer setting `query.macro_max_definitions`, at most 4,096) |
-| Encoded size of all definitions (default) | 512 KiB (Indexer setting `query.macro_max_config_bytes`, at most 2 MiB) |
+| Macro text | 4,096 bytes |
+| Macros per Indexer | 1,024 by default, at most 4,096 |
+| Size of all macros together | 512 KiB by default, at most 2 MiB |
 
-## Related
+## If something goes wrong
+
+| You see | Why | What to do |
+| --- | --- | --- |
+| A message that the macro is undefined, or has a different number of arguments | The name is misspelled, the pack is not installed, or the argument count does not match | Check the name and the arguments: `windows_sysmon(3)` takes one, `windows_auth_failures` takes none |
+| A message that a macro cannot add a write stage | The macro text contains `collect` or `outputlookup` | Write the write stage in the query itself |
+| The query is refused as too long after expansion | The macros expand to more than 65,536 bytes | Use fewer or shorter macros |
+
+## Next steps
 
 * [Comments](comments.md)
 * [defpipe](../commands/defpipe.md)
