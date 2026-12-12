@@ -1,6 +1,7 @@
 # How this space is presented on the documentation home. Staff reads it on every import.
 description: "Search Telemetry and Security Events in one language, from a first filter to aggregations and the queries that drive Detection Rules."
 tagline: "Query language guides and reference"
-group: "The platform"
-order: 2
-accent: compass
+group: "Cybersecurity"
+order: 1
+platform: "PolarStrike Security Platform"
+layer: "shared"
