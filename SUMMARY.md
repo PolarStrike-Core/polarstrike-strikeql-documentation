@@ -16,7 +16,7 @@
 * [Filter records with search patterns](guides/search-patterns.md)
 * [Build tables and charts with pipelines](guides/pipelines-in-practice.md)
 * [Write Detection Rule and hunting queries](guides/detections-and-hunting.md)
-* [Hunt for Forecast indicators in Atlas](guides/hunt-forecast-indicators.md)
+* [Hunt for threat intelligence indicators in Atlas](guides/hunt-forecast-indicators.md)
 * [Write queries for dashboards and reports](guides/dashboards-and-reports.md)
 * [Keep queries fast](guides/performance.md)
 

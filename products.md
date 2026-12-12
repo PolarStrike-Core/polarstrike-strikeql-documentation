@@ -2,7 +2,7 @@
 description: "See where each PolarStrike product uses StrikeQL, which Indexes it reads, and what stays the same everywhere."
 tags: [StrikeQL, Products, Atlas, Forecast, Polaris]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-12"
 ---
 
 # StrikeQL across products
@@ -15,7 +15,7 @@ Whichever product sends a query, the Control Plane checks it with the same rules
 
 | Product | How it uses StrikeQL | Indexes it reads | What you can write |
 | --- | --- | --- | --- |
-| Atlas | You write queries in **Discover**, saved searches, dashboards, Detection Rules, reports and baselines, and filters in some settings | `main`, `internal`, `metrics`, `audit`, `alerts`, `security` and every pack Index, such as `windows` | Whole pipelines, or a filter only in some settings |
+| Atlas | You write queries in **Discover**, saved searches, dashboards, Detection Rules, reports and baselines, and filters in some settings | `internal`, `metrics`, `audit` and every pack Index, such as `windows` | Whole pipelines, or a filter only in some settings |
 | Forecast | You write collection and graph queries, and Forecast writes Detection Rule queries from indicators | Its own Indexes. Its Detection Rules run on Atlas Indexes. | Filters and pipelines |
 | Polaris | Investigation steps search Atlas data and keep the query they ran | Atlas Indexes | Pipelines |
 | Platform knowledge bases | Knowledge base search runs `retrieve` queries | The knowledge base's own Index | `retrieve` |
@@ -53,7 +53,7 @@ Forecast keeps intelligence in its own Indexes. StrikeQL appears in three places
 In any quoted StrikeQL value, `*` and `?` are always wildcards, and they cannot be escaped. Forecast relies on this to match subdomains. An indicator value that itself contains `*` or `?` matches as a pattern.
 {% endhint %}
 
-See [Hunt for Forecast indicators in Atlas](guides/hunt-forecast-indicators.md).
+See [Hunt for threat intelligence indicators in Atlas](guides/hunt-forecast-indicators.md).
 
 ## Polaris
 

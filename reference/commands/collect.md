@@ -48,13 +48,13 @@ Every run writes its rows into the Index again. A scheduled query that ends in `
 ```strikeql
 earliest=now-1h/h latest=now/h winlog.channel = "System" AND winlog.event_id IN (7036, 7040)
 | stats count AS service_events by device.hostname, winlog.event_id
-| collect index=main
+| collect index=service_summary
 ```
 {% endcode %}
 
-{% code title="Main Data View | read the summary back" %}
+{% code title="Everything Data View | read the summary back" %}
 ```strikeql
-_exists_:service_events
+_index = "service_summary" AND _exists_:service_events
 | stats sum(service_events) AS service_events by device.hostname
 | sort -service_events
 ```

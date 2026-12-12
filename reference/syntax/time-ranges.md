@@ -11,7 +11,7 @@ Every query runs over a time window. The window applies to the main time field o
 
 | Index | Main time field |
 | --- | --- |
-| Atlas Indexes: `main`, `internal`, `metrics`, `audit`, `alerts`, `security`, every pack Index such as `windows`, and the Forecast Indexes | `@timestamp`: when the event happened |
+| Atlas Indexes: `internal`, `metrics`, `audit`, every pack Index such as `windows`, and the Forecast Indexes | `@timestamp`: when the event happened |
 | Any other Index | `_ingest_at`: when the Indexer accepted the record |
 
 ## Where the window comes from

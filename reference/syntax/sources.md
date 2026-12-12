@@ -19,12 +19,9 @@ A query reads records from Indexes. An **Index** is a named store on the Indexer
 
 | Data View | Indexes | What it holds |
 | --- | --- | --- |
-| **Main** | `main` | Records that a collector sends without a pack Index |
 | **Internal Telemetry** | `internal` | Logs and query activity of the PolarStrike components |
 | **Metrics** | `metrics` | Health samples from Nodes and Indexers |
 | **Audit** | `audit` | The audit trail of actions in the Consoles |
-| **Alerts** | `alerts` | Alerts that Detection Rules raised |
-| **Security** | `security` | Security Events |
 | **Everything** | `*` | Every Index you are allowed to read |
 
 Each pack adds its own Data View for its Index. The Windows pack adds **Windows** for the `windows` Index, for example. An installation can give a pack Index another name, so check the Data View list in **Discover**.

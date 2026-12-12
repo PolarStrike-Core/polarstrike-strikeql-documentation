@@ -1,149 +1,127 @@
 ---
-description: "Search Atlas Telemetry for the indicators Forecast publishes, with the forecast_indicators lookup table, and turn the hunts into Detection Rules."
-tags: [StrikeQL, Forecast, Atlas, Hunting]
+description: "Find threat intelligence indicators in Atlas Telemetry: how Indicator match Detection Rules check every live indicator, and the StrikeQL to search for one indicator, its subdomains, its host in URLs or the addresses in its range."
+tags: [StrikeQL, Forecast, Atlas, Hunting, Threat intelligence]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-12"
 ---
 
-# Hunt for Forecast indicators in Atlas
+# Hunt for threat intelligence indicators in Atlas
 
-When Forecast and Atlas run in the same deployment, the indicators Forecast publishes reach the Atlas Indexers as a lookup table named `forecast_indicators`. Every Atlas pipeline matches destination addresses against it automatically, and your queries can look up any other field.
+Atlas matches your Telemetry against the threat intelligence sources you add: Forecast, TAXII servers, MISP instances, vendor lists and files. **Indicator match** Detection Rules find their live indicators, and you can search for any one indicator yourself with StrikeQL.
 
 | You want to | Read |
 | --- | --- |
-| Know which indicators reach Atlas | [How indicators reach Atlas](#how-indicators-reach-atlas) |
-| See what the table holds | [Inspect the table](#inspect-the-table) |
-| Find connections to indicator addresses | [Find connections to indicator addresses](#find-connections-to-indicator-addresses) |
-| Find DNS lookups of indicator domains | [Find lookups of indicator domains](#find-lookups-of-indicator-domains) |
-| Alert on matches | [Turn a hunt into a Detection Rule](#turn-a-hunt-into-a-detection-rule) |
+| Know how indicators are matched | [How Atlas matches indicators](#how-atlas-matches-indicators) |
+| Start from what was already found | [Hunt from indicator alerts](#hunt-from-indicator-alerts) |
+| Search for one indicator | [Search for an indicator](#search-for-an-indicator) |
+| Check past data again | [Check past data again](#check-past-data-again) |
 
 ## Before you begin
 
-* Forecast runs in the same deployment as Atlas, with published indicators. See [Use Forecast intelligence in Atlas](/docs/forecast/other-products/atlas.md).
+* Atlas has at least one threat intelligence source. See [Match logs against threat intelligence](/docs/atlas/response/threat-intelligence.md).
 * You can open **Discover** and have the `discover:read` permission.
-* Your Telemetry has destination addresses or DNS names, such as Sysmon network (event 3) and DNS (event 22) records from the Windows pack, the BIND DNS pack or the Cisco ASA pack.
+* Your Telemetry has addresses, DNS names, URLs or file hashes, such as Sysmon network (event 3) and DNS (event 22) records from the Windows pack, the BIND DNS pack or the Cisco ASA pack.
 
-## How indicators reach Atlas
+## How Atlas matches indicators
 
-1. **Forecast publishes.** An indicator goes into the table when it is published, not revoked and not expired, and its TLP marking is CLEAR, WHITE, GREEN, AMBER or AMBER+STRICT. TLP:RED indicators never leave Forecast.
-2. **The table reaches Atlas.** Each time the Control Plane builds the configuration of the Atlas Indexers, it adds the live indicators as the `forecast_indicators` table.
-3. **Automatic match.** Every pipeline on every Atlas Index looks up `dst_endpoint.ip` in the table and adds the `intel_*` columns to the rows that match.
-4. **You hunt and alert.** Your queries look up any other field, in **Discover** and in Detection Rules.
+The indicator lists are never copied into the Indexers, and no record gains indicator fields when it is stored.
 
-The table takes indicators of the types `ip`, `cidr`, `domain`, `url`, `email`, `md5`, `sha1`, `sha256`, `file_hash` and `account_sid`. A Windows account SID must also be a valid domain account SID, within its effective dates. The table holds at most 20,000 indicators, strongest severity and confidence first, with one row for each value:
+1. **An Indicator match rule runs.** Each run reads the distinct values its mapped fields held in its window, for the events its query selects. When a window holds more values than one read returns, Atlas splits the window and reads each part, so no value is left out.
+2. **The Control Plane checks them against every source.** It keeps the values that are live indicators of a kind the field holds. An indicator is live until its source withdraws it or it expires. TLP:RED indicators are never matched.
+3. **Each indicator found raises an alert.** The alert names the indicator, its sources and each field and value that held it, and opens the matching events.
 
-| Column | What it holds |
+A value matches more than its exact text:
+
+| The event value | Matches |
 | --- | --- |
-| `indicator` | The indicator value. This is the key column. |
-| `intel_indicator_id` | The Forecast identifier of the indicator, to trace a match back to its intelligence |
-| `intel_type` | The indicator type, such as `ip`, `domain` or `account_sid` |
-| `intel_severity` | `critical`, `high`, `medium` or `low` |
-| `intel_confidence` | The confidence score, as text |
-| `intel_verdict` | The Forecast verdict |
-| `intel_tlp` | The TLP marking |
+| `login.evil.example` in a domain field | The indicators `login.evil.example` and `evil.example` |
+| `https://evil.example/x?id=1` in a URL field also mapped as **Domain** | The URL indicator itself, and the domain indicator `evil.example` |
+| `203.0.113.7` in an address field | The indicator `203.0.113.7`, and the range indicator `203.0.113.0/24` |
+| A SHA-256 hash | A `sha256` indicator or a `file_hash` indicator with that value |
 
-A row matches when a field value equals `indicator`, ignoring letter case. The match is exact: a `domain` row does not match its subdomains, and a `cidr` row does not match the addresses inside the block.
+Letter case and defanging, such as `hxxp://evil[.]example`, never stop a match. See [Create a Detection Rule](/docs/atlas/security/detection-rules.md#match-threat-intelligence-indicators).
 
-## Inspect the table
+## Hunt from indicator alerts
 
-{% code title="Any Data View | Forecast indicators available to Atlas, by type and severity" %}
-```strikeql
-*
-| inputlookup forecast_indicators
-| stats count AS indicators by intel_type, intel_severity
-| sort -indicators
-```
-{% endcode %}
+An alert of an **Indicator match** rule already holds the hunt's starting point. Open it in **Alerts**: **Threat intelligence indicator** shows the indicator with its confidence, severity and marking, and lists each field that held it, with the value, how it matched and how many events carried it. Open its events in **Discover** to read them and widen the search from there.
 
-The result has one row for each type and severity, with the number of indicators. When Forecast has no indicator that may leave it, the table does not exist, and the search stops with **unknown lookup table 'forecast_indicators'**.
+## Search for an indicator
 
-To list the Windows account SIDs the table holds, end the search with `| where intel_type = "account_sid"` instead of `stats`. The `indicator` column holds the exact SID.
-
-## Find connections to indicator addresses
-
-The automatic lookup adds the `intel_*` columns to every pipeline row whose `dst_endpoint.ip` equals an indicator. Test them after the first `|`: in the filter before it, the columns do not exist yet.
-
-{% code title="Windows Data View | outbound Sysmon connections to Forecast indicators" %}
-```strikeql
-winlog.channel = "Microsoft-Windows-Sysmon/Operational" AND winlog.event_id = 3 AND winlog.event_data.Initiated = "true"
-| where isnotnull(intel_verdict)
-| stats count AS connections, values(process.file.path) AS processes, values(intel_severity) AS severity by device.hostname, dst_endpoint.ip, intel_type, intel_verdict
-| sort -connections
-```
-{% endcode %}
-
-Each row is a host that connected to an indicator address, with the processes that made the connections.
-
-{% code title="Cisco ASA firewall Data View | firewall connections to Forecast indicators" %}
-```strikeql
-asa.message_id IN (302013, 302015, 302020)
-| where isnotnull(intel_verdict)
-| stats count AS connections, values(dst_endpoint.port) AS ports by src_endpoint.ip, dst_endpoint.ip, intel_severity, intel_verdict
-| sort -connections
-```
-{% endcode %}
-
-## Find lookups of indicator domains
-
-For any field other than `dst_endpoint.ip`, add the lookup yourself:
+Search for one indicator in **Discover**. Choose the operator by what the indicator is:
 
 {% tabs %}
-{% tab title="Windows (Sysmon)" %}
-{% code title="Windows Data View | DNS queries for Forecast indicator domains" %}
+{% tab title="Domain and its subdomains" %}
+{% code title="Windows Data View | DNS queries for a domain and its subdomains" %}
 ```strikeql
 winlog.channel = "Microsoft-Windows-Sysmon/Operational" AND winlog.event_id = 22
-  AND dns.question.name IN lookup("forecast_indicators")
-| lookup forecast_indicators dns.question.name
-| stats count AS lookups, values(device.hostname) AS hosts by dns.question.name, intel_severity, intel_verdict, intel_tlp
+  AND (dns.question.name = "evil.example" OR dns.question.name ENDSWITH ".evil.example")
+| stats count AS lookups, values(device.hostname) AS hosts by dns.question.name
 | sort -lookups
 ```
 {% endcode %}
 {% endtab %}
-{% tab title="BIND DNS" %}
-{% code title="BIND DNS Data View | DNS clients that resolved Forecast indicator domains" %}
+{% tab title="Address range" %}
+{% code title="Cisco ASA firewall Data View | connections into a network range" %}
 ```strikeql
-dns.event = "query" AND dns.question.name IN lookup("forecast_indicators")
-| lookup forecast_indicators dns.question.name OUTPUT intel_severity, intel_verdict
-| stats count AS queries, dc(src_endpoint.ip) AS clients by dns.question.name, intel_severity, intel_verdict
-| sort -queries
+asa.message_id IN (302013, 302015, 302020) AND dst_endpoint.ip:203.0.113.0/24
+| stats count AS connections, values(dst_endpoint.port) AS ports by src_endpoint.ip, dst_endpoint.ip
+| sort -connections
+```
+{% endcode %}
+{% endtab %}
+{% tab title="URL" %}
+{% code title="Any Data View | requests for one URL" %}
+```strikeql
+http_request.url.url_string CONTAINS "evil.example/x?id=1"
+| stats count AS requests by src_endpoint.ip, http_request.url.url_string
+```
+{% endcode %}
+{% endtab %}
+{% tab title="File hash" %}
+{% code title="Windows Data View | processes started from one file" %}
+```strikeql
+file.sha256 = "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
+| stats count AS starts by device.hostname, process.file.path
 ```
 {% endcode %}
 {% endtab %}
 {% endtabs %}
 
-`IN lookup("forecast_indicators")` in the filter keeps only the records whose value is in the key column, so the Indexers read fewer rows. It also works in a search without a pipeline, so the matching records appear under **Documents**. `IN lookup("forecast_indicators", "indicator")` names the column explicitly.
-
-`IN lookup()` works while the values of the column total 64 KiB or less. Each value counts as its length plus 2 bytes, so that is about 1,000 SHA-256 hashes or about 4,000 IPv4 addresses. With a larger table the search is refused. Then remove the `IN lookup()` clause, keep the `lookup` stage, and add `| where isnotnull(intel_verdict)` right after it.
+A range uses the CIDR form `field:203.0.113.0/24`. Quote an IPv6 range: `field:"2001:db8::/32"`.
 
 {% hint style="info" %}
-In `IN lookup()`, a `*` or `?` inside a table value is a wildcard, as in any quoted StrikeQL value. A `url` indicator with a query string, such as `https://example.com/get?id=1`, matches any single character where its `?` stands. See [Values and quoting](../reference/syntax/values-and-quoting.md).
+In `=` and `IN`, a `*` or `?` inside a quoted value is a wildcard and cannot be escaped. A URL with a query string, such as `https://evil.example/x?id=1`, would match any character where its `?` stands. `CONTAINS`, `STARTSWITH` and `ENDSWITH` compare literal text, so use them for values that contain `*` or `?`. See [Values and quoting](../reference/syntax/values-and-quoting.md).
 {% endhint %}
 
-The BIND DNS pack also writes the registered domain of each query to `dns.question.domain`. Look that field up as well, with `| lookup forecast_indicators dns.question.domain`, to find subdomains of an indicator domain.
-
-## Turn a hunt into a Detection Rule
-
-Each pipeline above works as a Detection Rule query: every output row becomes one alert, and the `intel_*` columns are kept with the alert. Run the pipeline in **Discover**, open **Search actions** and select **Create Detection Rule**. See [Write Detection Rule and hunting queries](detections-and-hunting.md).
-
-Forecast also hands StrikeQL to Atlas in its own ways:
+To alert on indicators, use an **Indicator match** Detection Rule rather than a query of values: it follows every live indicator with no edit. Forecast also hands StrikeQL to Atlas in its own ways:
 
 * **Watch in SIEM** in Forecast writes a StrikeQL filter from the indicators you pick and creates a disabled Detection Rule in Atlas. A published Windows account SID is watched by one shared rule, set up with **Configure live account SID rule**.
 * A **Hunt package** from Forecast carries a hypothesis and up to 20 queries. Atlas accepts it when at least one query is StrikeQL, checks each StrikeQL query against the Indexes of the hunt, and creates a planned hunt in **Hunts**.
 
 See [Use Forecast intelligence in Atlas](/docs/forecast/other-products/atlas.md).
 
+## Check past data again
+
+Each rule run reads the window that ended its settle delay ago, 60 seconds by default, by the time events happened. Two kinds of search check past data:
+
+* **Past-data search.** When an indicator becomes live, the rule searches past Telemetry for it once, as many days back as the matching settings or the rule's **Search past days** say.
+* **Recheck.** An event that reached an Indexer later than the settle delay is not checked by the scheduled runs. Open the rule's **Indicator searches** and select **Recheck** to check a time range again against every live indicator.
+
+See [Create a Detection Rule](/docs/atlas/security/detection-rules.md#match-threat-intelligence-indicators).
+
 ## If something goes wrong
 
 | You see | Why | What to do |
 | --- | --- | --- |
-| **unknown lookup table 'forecast_indicators'** | Forecast is not part of the deployment, or it has no published indicator that may leave it | Publish indicators in Forecast. The table reaches the Indexers with their next configuration. |
-| No `intel_*` columns on connection events | The events carry the address in another field than `dst_endpoint.ip`, or no address equals an indicator | Look up the field yourself with `\| lookup forecast_indicators <field>` |
-| A subdomain of an indicator domain is not found | The match is exact | Also look up the registered domain, such as `dns.question.domain` |
-| **Some of what you entered was not accepted** after a search with `IN lookup("forecast_indicators")` | The indicator values total more than 64 KiB, the limit of `IN lookup()` | Remove the `IN lookup()` clause, keep the `lookup` stage, and add `\| where isnotnull(intel_verdict)` after it |
+| **unknown lookup table 'forecast_indicators'** | The indicator list is no longer a lookup table in the Indexers | Use an **Indicator match** rule, or search the indicator's value as shown above |
+| A subdomain is not found by `=` | `=` compares the whole value | Add `OR field ENDSWITH ".domain"` |
+| A URL with `?` or `*` finds more than the URL | `=` treats them as wildcards | Use `CONTAINS` |
+| An indicator in a range is not found by `=` | `=` compares the whole value | Use the CIDR form `field:203.0.113.0/24` |
+| An event that arrived late raised no alert | Scheduled runs read by event time, up to the settle delay | Run a **Recheck** over the event's time |
 
 ## Next steps
 
 * [Write Detection Rule and hunting queries](detections-and-hunting.md)
 * [Build tables and charts with pipelines](pipelines-in-practice.md)
 * [StrikeQL across products](../products.md)
-* [lookup](../reference/commands/lookup.md)
+* [Create a Detection Rule](/docs/atlas/security/detection-rules.md)

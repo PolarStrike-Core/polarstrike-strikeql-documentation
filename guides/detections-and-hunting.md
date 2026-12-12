@@ -2,7 +2,7 @@
 description: "Hunt with StrikeQL in Discover, turn a search into a Detection Rule query, and write thresholds, ordered chains and exclusions that keep alerts useful."
 tags: [StrikeQL, Detection Rules, Hunting]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-12"
 ---
 
 # Write Detection Rule and hunting queries
@@ -130,7 +130,7 @@ A rule can also hold exceptions that you add from its alerts, without changing t
 
 ## Next steps
 
-* [Hunt for Forecast indicators in Atlas](hunt-forecast-indicators.md)
+* [Hunt for threat intelligence indicators in Atlas](hunt-forecast-indicators.md)
 * [Build tables and charts with pipelines](pipelines-in-practice.md)
 * [Create a Detection Rule](/docs/atlas/security/detection-rules.md)
 * [Fix query errors and refusals](errors-and-limits.md)

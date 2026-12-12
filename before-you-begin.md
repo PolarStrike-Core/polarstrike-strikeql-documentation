@@ -15,8 +15,8 @@ StrikeQL reads the records that Indexers keep. You write a query in a Console, t
 | --- | --- | --- |
 | Access to Atlas | **Discover**, dashboards, saved searches and Detection Rules are where you write most StrikeQL | [Discover](/docs/atlas/analytics/discover.md) |
 | A connected Indexer | Indexers keep the Indexes and run every query. Without one, a query has nothing to read. | [Indexers](/docs/atlas/data-management/indexers.md) |
-| An Index that receives data | A query reads the records of Indexes. A pack creates its own Index: the Windows pack writes to `windows`. Atlas also has `main`, `internal`, `metrics`, `audit`, `alerts` and `security`. | [Indexes](/docs/atlas/data-management/indexes.md) |
-| A Data View | A Data View names the Indexes a search reads. **Discover** searches the Data View you pick. The Windows pack brings the **Windows** Data View, and Atlas brings **Main**, **Internal Telemetry**, **Metrics**, **Audit**, **Alerts**, **Security** and **Everything**. | [Data Views](/docs/atlas/data-management/data-views.md) |
+| An Index that receives data | A query reads the records of Indexes. A pack creates its own Index: the Windows pack writes to `windows`. Atlas also has `internal`, `metrics` and `audit` for platform Telemetry. | [Indexes](/docs/atlas/data-management/indexes.md) |
+| A Data View | A Data View names the Indexes a search reads. **Discover** searches the Data View you pick. The Windows pack brings the **Windows** Data View, and Atlas brings **Internal Telemetry**, **Metrics**, **Audit** and **Everything**. | [Data Views](/docs/atlas/data-management/data-views.md) |
 | The `discover:read` permission | It lets you search in **Discover**, export results and read **Query History** | [Permissions](/docs/atlas/reference/permissions.md) |
 
 ## Who can do what

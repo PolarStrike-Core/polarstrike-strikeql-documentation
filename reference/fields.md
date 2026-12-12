@@ -18,7 +18,7 @@ Every field name in a query means one of two things. A **record field** is somet
 
 ## Record fields of Atlas Indexes
 
-Every Atlas Index (`main`, `internal`, `metrics`, `audit`, `alerts`, `security`, every pack Index such as `windows`, and the Forecast Indexes) has these record fields:
+Every Atlas Index (`internal`, `metrics`, `audit`, every pack Index such as `windows`, and the Forecast Indexes) has these record fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
